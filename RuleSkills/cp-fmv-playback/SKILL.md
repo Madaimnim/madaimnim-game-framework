@@ -1,6 +1,6 @@
 ---
 name: cp-fmv-playback
-description: 瘋玩（CrazyPlay）共用技能：遊戲影片、H5/iOS 片頭、黑屏、卡頓及播放器生命週期的工程診斷。
+description: 瘋玩（CrazyPlay）共用技能：遊戲影片、H5/iOS 片頭、黑屏與卡頓診斷，以及m3u8、CDN／瀏覽器快取與預熱。
 metadata:
   category: "瘋玩"
 ---
@@ -16,3 +16,4 @@ metadata:
 已啟用按需模式者依任務透過 project-core 索引、project-read 讀本案相關條款；其他案讀自身完整規則。搬刪加 files、文字加 localization、畫面與驗證加 verification，依影響選擇，不整批讀全部模組。沿既有工具與授權執行；技能選中不授權 UI、安裝、進版、上傳或遊戲 Git 操作。
 
 使用本案真實播放器與 H5 作者來源，不套他案結論。只有 Android AVPro 任務另執行 read build-release --heading "AVPro Android 渲染與打包檢查"；診斷 iOS 不讀整套 Android 建置。
+快取／Manifest／HLS預熱任務由本模組讀取第7節「網頁與串流快取、更新及預熱」；發布技能沿同一正文，不另建快取規範副本。

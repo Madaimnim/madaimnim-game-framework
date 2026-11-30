@@ -58,3 +58,5 @@ RuleSkills.zip 與 RulesSkills.py 由同一不可變Release及SHA256SUMS校驗�
 10 個 cp-* 技能以「瘋玩｜用途」顯示，維持任務語意自動選擇。使用者層安裝讓同機不同專案可發現同一來源；不自動啟用其他專案按需閱讀，也不新增遊戲操作授權。
 
 先校驗同版 Release 的 UserRuleSkills.py、RulesSkills.py、RulesSkills.zip 及正文，再執行 `python UserRuleSkills.py sync` 預覽，加 `--apply` 安裝。預設 CODEX_HOME/skills（CODEX_HOME 未設定用 ~/.codex），保護未知／修改的同名檔；`rollback` 預覽，加 `--apply` 還原本工具所管理的檔案。私有安裝狀態留 CODEX_HOME，不進公開來源。顯示分類不宣稱介面支援資料夾；技能清單以每個對話實際可用項目為準。
+
+快取、Manifest更新及HLS預熱依COMMON_RULES第7節「網頁與串流快取、更新及預熱」；cp-fmv-playback與cp-build-release讀同一節，技能只維護發現與路由。

@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "rulesVersion": "2026-11-27.4",
-  "commonSha256": "a412045e1ce88c8d84c7266c2cbf07f7289ccdb5c9724248b02bce53efdc3ffd",
+  "rulesVersion": "2026-11-30.1",
+  "commonSha256": "380e420a586f3e724ec0a17d754279d7323989b2a180ea6efa92ec811ec4f992",
   "readerSha256": "d271d398f34e99ae4f13c4f009819ca6a42d5bf7320c8c48028a2ebbc6fcf933",
   "skills": [
     {
@@ -111,7 +111,7 @@
     {
       "module": "fmv-playback",
       "name": "cp-fmv-playback",
-      "description": "瘋玩（CrazyPlay）共用技能：遊戲影片、H5/iOS 片頭、黑屏、卡頓及播放器生命週期的工程診斷。",
+      "description": "瘋玩（CrazyPlay）共用技能：遊戲影片、H5/iOS 片頭、黑屏與卡頓診斷，以及m3u8、CDN／瀏覽器快取與預熱。",
       "selectors": [
         {
           "section": 3,
@@ -124,11 +124,17 @@
           "headings": [
             "證據留存與問題定位"
           ]
+        },
+        {
+          "section": 7,
+          "headings": [
+            "網頁與串流快取、更新及預熱"
+          ]
         }
       ],
       "displayName": "瘋玩｜影片播放",
-      "sha256": "392fca3ae364b96e4c0cbe86054ffca1153e3e2d80a559d47b91c2571f1835aa",
-      "uiSha256": "80be8828dbc310df1bcf26068066ea96a5e4f04d1649ef1971007fe475e80c60"
+      "sha256": "8ea17ebd6402cc9fa3b7fabbd6ff5f30b1b8b6769fa94b5a9f2836b4dd2d7ea2",
+      "uiSha256": "f155d7fcceb8ca136ddfbfab2551d88612f9997a865f89959717d7a535409c77"
     },
     {
       "module": "catalog",
