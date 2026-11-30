@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "rulesVersion": "2026-11-30.1",
-  "commonSha256": "380e420a586f3e724ec0a17d754279d7323989b2a180ea6efa92ec811ec4f992",
+  "rulesVersion": "2026-11-30.2",
+  "commonSha256": "2d621366bb0e667d56e5d53e61deb3a5dac0020d72ea7f6c0210f6d9dfabfdbd",
   "readerSha256": "d271d398f34e99ae4f13c4f009819ca6a42d5bf7320c8c48028a2ebbc6fcf933",
   "skills": [
     {
@@ -133,8 +133,8 @@
         }
       ],
       "displayName": "瘋玩｜影片播放",
-      "sha256": "8ea17ebd6402cc9fa3b7fabbd6ff5f30b1b8b6769fa94b5a9f2836b4dd2d7ea2",
-      "uiSha256": "f155d7fcceb8ca136ddfbfab2551d88612f9997a865f89959717d7a535409c77"
+      "sha256": "5b8c432764ba77a43a61cfbae5d2fcec09b346ccec37e72ad57a5e987dd53fba",
+      "uiSha256": "5cb785c494a4928f331a9e6dc0c6ed2c6c61f520e7e8402b141cdedf56ec90da"
     },
     {
       "module": "catalog",
