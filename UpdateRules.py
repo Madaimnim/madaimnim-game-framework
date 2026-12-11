@@ -13,7 +13,7 @@ import tempfile
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
-UPDATER_VERSION = "2026-11-27.4"
+UPDATER_VERSION = "2026-12-11.1"
 LIMIT = 262144
 MARKER = "<!-- MADAIMNIM_GAME_FRAMEWORK_RULES -->"
 
@@ -63,7 +63,7 @@ def baseline(root):
         return state, value
     original = git(root, "show", "HEAD:COMMON_RULES.md")
     if original:
-        if original.replace("\r\n", "\n").strip() == POINTER_TEXT.strip():
+        if original.replace("\r\n", "\n").strip() in (POINTER_TEXT.strip(), LEGACY_POINTER_TEXT.strip()):
             return state, None
         text, _, _ = normalized(original.encode("utf-8"))
         return state, digest(text)

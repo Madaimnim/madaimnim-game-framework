@@ -1,7 +1,7 @@
 <!-- MADAIMNIM_GAME_FRAMEWORK_RULES -->
 # 跨專案通用規範
 
-RulesVersion: 2026-12-11.7
+RulesVersion: 2026-12-11.8
 
 閱讀順序見第0節。要求全文時須讀完，索引或摘要不代替正文。
 
