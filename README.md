@@ -60,3 +60,5 @@ RuleSkills.zip 與 RulesSkills.py 由同一不可變Release及SHA256SUMS校驗�
 先校驗同版 Release 的 UserRuleSkills.py、RulesSkills.py、RulesSkills.zip 及正文，再執行 `python UserRuleSkills.py sync` 預覽，加 `--apply` 安裝。預設 CODEX_HOME/skills（CODEX_HOME 未設定用 ~/.codex），保護未知／修改的同名檔；`rollback` 預覽，加 `--apply` 還原本工具所管理的檔案。私有安裝狀態留 CODEX_HOME，不進公開來源。顯示分類不宣稱介面支援資料夾；技能清單以每個對話實際可用項目為準。
 
 快取、Manifest更新及HLS預熱依COMMON_RULES第7節「網頁與串流快取、更新及預熱」；cp-fmv-playback與cp-build-release讀同一節，技能只維護發現與路由。
+
+平台 SDK 登入／切帳／購買續接、渠道建置差異，以及 H5 真實開始手勢／聲音／行動瀏覽器畫面，統一見 COMMON_RULES 第7節對應小節；build-release 讀取整節，fmv-playback 同時路由聲音／畫面及驗收矩陣。規範發布與各作品實際接入分開記錄。
