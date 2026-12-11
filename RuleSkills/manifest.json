@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-11.1",
-  "commonSha256": "5951ddc02990f27ee8e1e080050b3a58253a40b0d4bc386b777f3a5d3a17991a",
+  "rulesVersion": "2026-12-11.2",
+  "commonSha256": "487b2463b8e308ff9ae1a3e90ff6e3be8ee8a0c6c975e453d366a9341cc72292",
   "readerSha256": "d271d398f34e99ae4f13c4f009819ca6a42d5bf7320c8c48028a2ebbc6fcf933",
   "skills": [
     {
