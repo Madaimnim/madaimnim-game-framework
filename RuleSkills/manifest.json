@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-11.6",
-  "commonSha256": "14b235ba57b8ee0a0be8b9ed5b2dace74d356629dbfea0e2c13e4b2f62acf8c1",
+  "rulesVersion": "2026-12-11.7",
+  "commonSha256": "40cb4a5131a963e2c662b0ff10bf1708e300ca547fcfe5952d842cb3ee5efb61",
   "readerSha256": "d271d398f34e99ae4f13c4f009819ca6a42d5bf7320c8c48028a2ebbc6fcf933",
   "skills": [
     {
@@ -130,7 +130,8 @@
           "headings": [
             "H5 開始、聲音與行動瀏覽器畫面",
             "平台與瀏覽器驗收矩陣",
-            "網頁與串流快取、更新及預熱"
+            "網頁與串流快取、更新及預熱",
+            "CDN 回源改寫與共用影片"
           ]
         }
       ],

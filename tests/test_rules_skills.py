@@ -19,6 +19,17 @@ class RuleSkillsTests(unittest.TestCase):
   for n in range(2,10):
    entries=[e for e in self.m["skills"] if {"section":n} in e["selectors"]]
    self.assertTrue(entries);self.assertEqual(r.read_module(self.text,self.m,entries[0]["module"]),ss[n])
+ def test_cloud_origin_is_in_build_and_playback_not_documents(self):
+  for module in ['build-release','fmv-playback']:
+   out=r.read_module(self.text,self.m,module)
+   self.assertIn('### CDN 回源改寫與共用影片',out)
+   self.assertIn('先以隔離路徑驗證公開與簽名請求',out)
+  self.assertNotIn('CDN 回源改寫與共用影片',r.read_module(self.text,self.m,'delivery-docs'))
+ def test_core_contains_inventory_and_conditional_reading(self):
+  core=r.sections(self.text)[0]+r.sections(self.text)[1]
+  self.assertIn('projectInventory',core)
+  self.assertIn('未啟用或校驗失敗',core)
+  self.assertIn('平台渠道打包（APK／EXE／H5）',core)
  def test_localization_does_not_load_build(self):
   out=r.read_module(self.text,self.m,"localization");self.assertIn("## 5.",out);self.assertNotIn("## 7.",out);self.assertNotIn("AndroidBundle",out)
  def test_art_keeps_texture_contract(self):
