@@ -62,3 +62,5 @@ RuleSkills.zip 與 RulesSkills.py 由同一不可變Release及SHA256SUMS校驗�
 快取、Manifest更新及HLS預熱依COMMON_RULES第7節「網頁與串流快取、更新及預熱」；cp-fmv-playback與cp-build-release讀同一節，技能只維護發現與路由。
 
 平台 SDK 登入／切帳／購買續接、渠道建置差異，以及 H5 真實開始手勢／聲音／行動瀏覽器畫面，統一見 COMMON_RULES 第7節對應小節；build-release 讀取整節，fmv-playback 同時路由聲音／畫面及驗收矩陣。規範發布與各作品實際接入分開記錄。
+
+跨專案設定／SDK／建置來源查找依 COMMON_RULES 第1節「跨專案設定與來源查找」；盤點與本機映射留私人位置，不隨公開 Release 派送。
