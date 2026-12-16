@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-16.5",
-  "commonSha256": "2fd1229e49fbf35e8b11249264483402d4183d7b045b4a81a75f8d3eec15a596",
+  "rulesVersion": "2026-12-16.6",
+  "commonSha256": "a1e1e8527aa09b1c4dfe7a02eee3cb2033be3a9411ef06994877557191e27c9f",
   "readerSha256": "2964d763d48810f1c1ac64f61a2d75db9bcd47521ea00e5783bfe04ec6b8e521",
   "skills": [
     {
@@ -53,7 +53,7 @@
         }
       ],
       "displayName": "瘋玩｜文字與多語系",
-      "sha256": "35406992f207008e58bcc738ac19b300aab2bc6c51c74abd1854e0ad7b3aa6e4",
+      "sha256": "51d20b727e1fecddc832dae541a5da6d90851abfbaa9ffd6555fe62e3cceaa45",
       "uiSha256": "8ff182a4c53b241d80034dc7cdaaec4e938a31a590eb90bc9fdea8b696bed2e5"
     },
     {
@@ -79,7 +79,7 @@
         }
       ],
       "displayName": "瘋玩｜打包交付",
-      "sha256": "d7a3e890e4b1e88498445dda06956cbaf61bb95aa07be27eba9930a364b1bddf",
+      "sha256": "0c61f99f199367c78fbc5d3dfdc0b44dd34c1df07021eb59f360f0c4df248dba",
       "uiSha256": "4634785009ad3d31d36242d66a2cbb94dc19f9e8237560a3eb6eaa47097bad7f"
     },
     {
@@ -190,9 +190,9 @@
         }
       ],
       "displayName": "瘋玩｜文字與字型盤點",
-      "sha256": "8e9a465b4183cad4e29e4964eeb4a049d7cf557b7ea1b75f0094c5f52a745da6",
+      "sha256": "3b71df577dc916986ec035f8412fedef8cb944d40f209744aa34a9cdbaa7f476",
       "uiSha256": "b4302e22258bd08ef0789cdfa767913c99f53623426909676f93adc4f2c0a5cd",
-      "auditSha256": "59a657db84d258bff90db77046cf049045f589612b1135c5df7deee0bab174e9"
+      "auditSha256": "65114347210e4a5113c1ef17907f55733480f38e23246812c9fd5f748f808b79"
     },
     {
       "module": "localization-review",

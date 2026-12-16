@@ -10,7 +10,9 @@ def find(s, pattern):
     m = re.search(pattern, s, re.M)
     return m[1].strip() if m else ""
 
-def audit(root, web):
+def audit(root, web, collection=None, changed=None):
+    owners, bindings, links = [], [], {}
+    selected = set(changed or [])
     issues, gaps, review = [], [], []
     assets = root / "Assets"
     if not assets.is_dir():
@@ -30,6 +32,7 @@ def audit(root, web):
             guid = find(p.read_text(encoding="utf-8-sig"), r"^guid: (\w+)")
             if guid: markers.add(guid)
     for k,p in files.items():
+        if selected and k not in selected and (p.suffix != ".asset" or not re.search("localiz|table|"+re.escape(collection or "Shared Data"),k,re.I)): continue
         if p.suffix not in (".cs",".asset",".unity",".prefab",".csv"): continue
         if not p.is_file() or not p.resolve().is_relative_to(root):
             gaps.append(k)
@@ -38,7 +41,9 @@ def audit(root, web):
             try:
                 with p.open(encoding="utf-8-sig",newline="") as f:
                     rows = csv.DictReader(f)
-                    if "textKey" not in (rows.fieldnames or []): continue
+                    if "textKey" not in (rows.fieldnames or []):
+                        if collection and p.name in ("choice_copy.csv","subtitles.csv","navigation_csv.csv"): issues.append(k+" missing textKey")
+                        continue
                     if set(rows.fieldnames) & {"sim","tra","eng","jpn","kor","nameSim"}:
                         review.append(k+" inline language fields")
                     for i,row in enumerate(rows,2):
@@ -47,6 +52,7 @@ def audit(root, web):
             continue
         if p.suffix==".asset":
             with p.open("rb") as f: head=f.read(4096)
+            if selected and not any(x in head for x in (b"m_TableCollectionName:", b"m_LocaleId:", b"m_SharedData:")): continue
             if not any(x in head for x in (b"m_TableCollectionName:",b"m_LocaleId:",b"m_SharedData:",b"m_AtlasTextures:",b"--- !u!28 ")) and not re.search("font|localiz|sdf|table",k,re.I):
                 continue
         try: s=p.read_text(encoding="utf-8-sig")
@@ -69,9 +75,14 @@ def audit(root, web):
                 b=block.split("--- !u!",1)[0]
                 obj=find(b,r"m_GameObject: \{fileID: (-?\d+)")
                 script=find(b,r"m_Script: .*guid: (\w+)")
-                if script in markers: tags[obj]=find(b,r"^  source: (\d+)")
+                if script in markers:
+                    if collection and obj in tags: issues.append(k+" duplicate source "+obj)
+                    tags[obj]=find(b,r"^  source: (\d+)")
                 if "m_TableEntryReference:" in b:
                     entry=find(b,r"m_KeyId: (\d+)")
+                    if collection:
+                        for part in b.split("m_TableEntryReference:")[1:]:
+                            bindings.append((k,find(b,r"m_TableCollectionName: (.+)$"),find(part,r"m_KeyId: (\d+)"),find(part,r"m_Key: *(.*)$")))
                     local[obj]=entry
                     if entry and entry!="0": refs.append((k,entry))
                 if script in ("f4688fdb7df04437aeb418b961361dc5","9541d86e2fd84c1d9990edf0852d74ab"):
@@ -79,6 +90,7 @@ def audit(root, web):
             for obj in labels:
                 tag=tags.get(obj)
                 kind={"1":"localized","2":"runtime","3":"symbol"}.get(tag,"review")
+                if collection and tag in ("2","3") and obj in local: issues.append(k+" conflicting source "+obj)
                 if tag is None and obj in local: kind="localized"
                 if kind=="localized" and obj not in local: kind="review"
                 sources[kind]+=1
@@ -97,17 +109,29 @@ def audit(root, web):
             entries=re.findall(r"(?m)^  - m_Id: (\d+)\n    m_Key: (.*)$",s)
             if not entries: gaps.append(k)
             if len(entries)!=len(dict(entries)) or len(entries)!=len(set(v for _,v in entries)): issues.append(k+" duplicate")
+            owners.append((find(s,r"^  m_TableCollectionName: (.+)$"),find(s,r"m_TableCollectionNameGuidString: (\w+)")))
             shared[k]=dict(entries)
             ids.update(shared[k])
         if "m_TableData:" in s and "m_LocaleId:" in s:
             pairs=re.findall(r"(?m)^  - m_Id: (\d+)\n    m_Localized: *(.*)$",s)
             if len(pairs)!=len(dict(pairs)): issues.append(k+" duplicate ID")
             if not pairs: gaps.append(k)
+            links[k]=find(s,r"m_SharedData: .*guid: (\w+)")
             tables[k]=dict(pairs)
     if not shared or not tables: gaps.append("No supported Localization table pair")
-    if not fonts: gaps.append("No TMP atlas recognized")
-    if not sources: gaps.append("No TMP in serialized scenes/prefabs")
+    if not selected and not fonts: gaps.append("No TMP atlas recognized")
+    if not selected and not sources: gaps.append("No TMP in serialized scenes/prefabs")
     keys={v for d in shared.values() for v in d.values()}
+    gaps.extend(sorted(selected-set(files)))
+    if collection:
+        if len(owners)!=1 or owners[0][0]!=collection or not owners[0][1]:
+            issues.append("Expected only "+collection)
+        else:
+            for path,guid in links.items():
+                if guid!=owners[0][1]: issues.append(path+" wrong shared data")
+            for path,name,i,key in bindings:
+                if name not in (collection,"GUID:"+owners[0][1]) or (i not in ids if i and i!="0" else not key or key not in keys):
+                    issues.append(f"{path} invalid binding {name} {i} {key}")
     for path in shared:
         if len(shared)>1 and not any(k.startswith(path.removesuffix(" Shared Data.asset")+"_") for k in tables):
             gaps.append(path+" no matching locale table")
@@ -131,5 +155,13 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project",type=Path)
     parser.add_argument("--h5",action="store_true")
+    parser.add_argument("--collection")
+    parser.add_argument("--summary",action="store_true")
+    parser.add_argument("--changed",nargs="+")
     args=parser.parse_args()
-    print(json.dumps(audit(args.project.resolve(),args.h5),ensure_ascii=False,indent=2))
+    result=audit(args.project.resolve(),args.h5,args.collection,args.changed)
+    if args.summary:
+        print(json.dumps(dict(scope=result["scope"],partial=bool(args.changed),keys=sum(result["shared"].values()),tables=len(result["tables"]),tmp=result["tmp"],rows=result["textKeyRows"],
+            **{k:[len(result[k]),result[k][:3]] for k in ("issues","gaps","review")}),ensure_ascii=False))
+    else: print(json.dumps(result,ensure_ascii=False,indent=2))
+    if args.collection and any(result[k] for k in ("issues","gaps","review")): raise SystemExit(1)
