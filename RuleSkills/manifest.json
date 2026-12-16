@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-16.4",
-  "commonSha256": "927b590f71bcd6318742629ba554499758a7b8f6cd504a67b67a5015108852ae",
-  "readerSha256": "e07cfe3f8cbbad0f728f3b983659ee38621bb1d22cdda5470309ac5c5b06b2ce",
+  "rulesVersion": "2026-12-16.5",
+  "commonSha256": "2fd1229e49fbf35e8b11249264483402d4183d7b045b4a81a75f8d3eec15a596",
+  "readerSha256": "2964d763d48810f1c1ac64f61a2d75db9bcd47521ea00e5783bfe04ec6b8e521",
   "skills": [
     {
       "module": "files",
@@ -53,7 +53,7 @@
         }
       ],
       "displayName": "瘋玩｜文字與多語系",
-      "sha256": "9d6e574f18b538070c67552f5e846ed235a79a1396ce436e38bc664130e01ad3",
+      "sha256": "35406992f207008e58bcc738ac19b300aab2bc6c51c74abd1854e0ad7b3aa6e4",
       "uiSha256": "8ff182a4c53b241d80034dc7cdaaec4e938a31a590eb90bc9fdea8b696bed2e5"
     },
     {
@@ -147,6 +147,65 @@
       "displayName": "瘋玩｜技能目錄",
       "sha256": "35e6f1ca317966023feb4f73c1662670ece8d78de7b1258bc8dd49e6ea9d579e",
       "uiSha256": "ec38693eaa221eafca40d0c56dee3ca4b95f5158bba6be42de175e7cec8b68f2"
+    },
+    {
+      "module": "cloud-ops",
+      "name": "cp-cloud-ops",
+      "description": "瘋玩（CrazyPlay）共用技能：雲端維護、影片與 H5 上傳、Manifest、OSS、CDN、回源及 HTTPS。",
+      "selectors": [
+        {
+          "section": 1,
+          "headings": [
+            "跨專案設定與來源查找"
+          ]
+        }
+      ],
+      "displayName": "瘋玩｜雲端維運",
+      "sha256": "852a404c2ee5a6bf02c106726d5343c775c6a5faf0c52215164fb6ebd5f5805f",
+      "uiSha256": "f0c4b07ad59953c17ea356438e2c44bbefc990f3a866ccd004a1a2950bd9ab0d"
+    },
+    {
+      "module": "platform-database",
+      "name": "cp-platform-database",
+      "description": "瘋玩（CrazyPlay）共用技能：平台資料庫、會員、跨站權限、帳務、遷移與還原。",
+      "selectors": [
+        {
+          "section": 1,
+          "headings": [
+            "跨專案設定與來源查找"
+          ]
+        }
+      ],
+      "displayName": "瘋玩｜平台資料庫",
+      "sha256": "de4ee1d0828acd1e78ac881dea6b52f98763dc5ffcab435c1bc79dce9e0220d9",
+      "uiSha256": "42254eef8b3b37ed76b3ddcd27e85da71fa1bc45465f6be6b8a2c145218c37b1"
+    },
+    {
+      "module": "localization-audit",
+      "name": "cp-localization-audit",
+      "description": "瘋玩（CrazyPlay）共用技能：Unity 模板接手、文字來源、擴語系、靜態圖集烘焙與唯讀盤點。",
+      "selectors": [
+        {
+          "section": 5
+        }
+      ],
+      "displayName": "瘋玩｜文字與字型盤點",
+      "sha256": "8e9a465b4183cad4e29e4964eeb4a049d7cf557b7ea1b75f0094c5f52a745da6",
+      "uiSha256": "b4302e22258bd08ef0789cdfa767913c99f53623426909676f93adc4f2c0a5cd",
+      "auditSha256": "59a657db84d258bff90db77046cf049045f589612b1135c5df7deee0bab174e9"
+    },
+    {
+      "module": "localization-review",
+      "name": "cp-localization-review",
+      "description": "瘋玩（CrazyPlay）共用技能：翻譯校稿、情境精修與多輪複驗。",
+      "selectors": [
+        {
+          "section": 5
+        }
+      ],
+      "displayName": "瘋玩｜多語校稿",
+      "sha256": "c7566f66713869c54fff9ea9dfcc36eae64b61b03c30e62a132b9427b3ef1f33",
+      "uiSha256": "47ed192b70e76ff6bd3a3a853411a2ee2e5f1a0d5f6e20318579ae3cf093a676"
     }
   ]
 }

@@ -12,10 +12,22 @@ class UserSkillsTests(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.user=Path(self.temp.name).resolve();self.text,self.version=u.rules.body(ROOT);self.assets={n:(ROOT/n).read_bytes() for n in ["RulesSkills.py","RulesSkills.zip"]}
  def install(self,apply=True):return u.sync(self.user,self.text,self.version,self.assets,apply)
+ def test_audit_tool_install_and_rollback(self):
+  self.install();p=self.user/"skills/cp-localization-audit/scripts/audit.py"
+  self.assertEqual(p.read_bytes(),(ROOT/"RuleSkills/cp-localization-audit/scripts/audit.py").read_bytes())
+  with self.assertRaises(ValueError):u.safe(self.user/"skills","cp-art/scripts/audit.py")
+  u.rollback(self.user,True);self.assertFalse(p.exists())
+ def test_reviewed_extension(self):
+  rel="cp-cloud-ops/SKILL.md";p=self.user/"skills"/rel;p.parent.mkdir(parents=True);p.write_bytes(b"local")
+  with self.assertRaises(ValueError):u.sync(self.user,self.text,self.version,self.assets,True,{rel:"0"*64})
+  self.assertEqual(p.read_bytes(),b"local")
+  u.sync(self.user,self.text,self.version,self.assets,True,{rel:u.rules.sha(b"local")})
+  self.assertNotEqual(p.read_bytes(),b"local")
+  u.rollback(self.user,True);self.assertEqual(p.read_bytes(),b"local")
  def test_preview_writes_nothing(self):
-  report=self.install(False);self.assertEqual(len(report["skills"]),10);self.assertEqual(list(self.user.iterdir()),[])
+  report=self.install(False);self.assertEqual(len(report["skills"]),14);self.assertEqual(list(self.user.iterdir()),[])
  def test_install_metadata_and_repeat(self):
-  self.install();first=u.state_path(self.user).read_bytes();self.install();self.assertEqual(first,u.state_path(self.user).read_bytes());self.assertEqual(len(list((self.user/"skills").glob("*/agents/openai.yaml"))),10)
+  self.install();first=u.state_path(self.user).read_bytes();self.install();self.assertEqual(first,u.state_path(self.user).read_bytes());self.assertEqual(len(list((self.user/"skills").glob("*/agents/openai.yaml"))),14)
   for p in (self.user/"skills").glob("*/SKILL.md"):
    t=p.read_text(encoding="utf-8");self.assertIn("瘋玩",t);self.assertNotIn("D:/",t);self.assertIn("當前",t)
  def test_unknown_collision_preserved_atomic(self):
@@ -27,7 +39,7 @@ class UserSkillsTests(unittest.TestCase):
   with self.assertRaises(ValueError):self.install()
   self.assertEqual(p.read_text(),"mine");self.assertEqual(before,u.state_path(self.user).read_bytes())
  def test_rollback_and_reinstall(self):
-  self.install();u.rollback(self.user,True);self.assertEqual(list((self.user/"skills").rglob("SKILL.md")),[]);self.install();self.assertEqual(len(list((self.user/"skills").rglob("SKILL.md"))),10)
+  self.install();u.rollback(self.user,True);self.assertEqual(list((self.user/"skills").rglob("SKILL.md")),[]);self.install();self.assertEqual(len(list((self.user/"skills").rglob("SKILL.md"))),14)
  def test_unknown_extra_file_blocks_install(self):
   self.install();p=self.user/"skills/cp-art/notes.md";p.write_text("keep")
   with self.assertRaises(ValueError):self.install()

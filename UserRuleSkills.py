@@ -8,7 +8,7 @@ def home():
  return Path(os.environ.get("CODEX_HOME",str(Path.home()/".codex"))).resolve()
 
 def safe(root,rel):
- if not re.fullmatch(r"cp-[a-z0-9-]+/(?:SKILL\.md|agents/openai\.yaml)",rel):raise ValueError("Not an owned user skill path")
+ if rel!="cp-localization-audit/scripts/audit.py" and not re.fullmatch(r"cp-[a-z0-9-]+/(?:SKILL\.md|agents/openai\.yaml)",rel):raise ValueError("Not an owned user skill path")
  p=root/rel
  for q in [p]+list(p.parents):
   if q==root.parent:break
@@ -49,12 +49,16 @@ def write_files(root,wanted):
    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:tmp=Path(f.name);f.write(data)
    os.replace(tmp,p)
 
-def sync(user,text,version,assets,apply=False):
+def sync(user,text,version,assets,apply=False,reviewed=None):
  user=user.resolve();root=user/"skills";old=load_state(user)
  if old and old.get("rolledBack"):old=None
  m,files,_=rules.unpack(text,version,assets)
  wanted={rel[len(".agents/skills/"): ]:data for rel,data in files.items()}
- previous=old["files"] if old else {}
+ previous=dict(old["files"]) if old else {}
+ for rel,digest in (reviewed or {}).items():
+  if rel not in wanted or rel in previous or not re.fullmatch("[0-9a-f]{64}",digest):
+   raise ValueError("Only reviewed, unmanaged release files can be adopted: "+rel)
+  previous[rel]=digest
  check_files(root,previous,wanted)
  before={rel:safe(root,rel).read_bytes() if safe(root,rel).exists() else None for rel in set(previous)|set(wanted)}
  report={"category":"瘋玩（CrazyPlay）","version":version,"scope":"user","skillsRoot":str(root),"apply":apply,"skills":[x["displayName"] for x in m["skills"]],"gameChanges":False,"projectOptInChanges":False}
@@ -95,6 +99,7 @@ def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument("--codex-home",type=Path,default=home());p.add_argument("--central-root",type=Path)
  sub=p.add_subparsers(dest="command",required=True)
  for command in ["sync","rollback"]:s=sub.add_parser(command);s.add_argument("--apply",action="store_true")
+ sub.choices["sync"].add_argument("--adopt-json",type=Path,help="Reviewed local extension paths and SHA256 values, only for first migration")
  a=p.parse_args()
  try:
   if a.command=="rollback":result=rollback(a.codex_home.resolve(),a.apply)
@@ -106,7 +111,7 @@ def main():
    with urlopen(base+"SHA256SUMS.txt",timeout=30) as response:sums={name:value for value,name in (line.split() for line in response.read(rules.LIMIT).decode().splitlines())}
    for name in ["RulesSkills.py","UserRuleSkills.py"]:
     if rules.sha((Path(__file__).parent/name).read_bytes())!=sums.get(name):raise ValueError("Local installer/reader differs from published release: "+name)
-   result=sync(a.codex_home,text,version,rules.fetch(version),a.apply)
+   result=sync(a.codex_home,text,version,rules.fetch(version),a.apply,json.loads(a.adopt_json.read_text(encoding="utf-8-sig")) if a.adopt_json else None)
   print(json.dumps(result,ensure_ascii=False,indent=2));return 0
  except Exception as error:print("CrazyPlay skills unchanged or restored: "+str(error),file=sys.stderr);return 1
 if __name__=="__main__":sys.exit(main())

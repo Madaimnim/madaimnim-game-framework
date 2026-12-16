@@ -40,3 +40,16 @@
 回歸命令：`python -m unittest discover -s tests -v`。正文維持第0節及第1–9節的編號與既有小節名稱；調整位置或路由時，驗證按需讀取不漏條款，歷史由 Git／Release 回查。
 
 技能盤點用同版 RulesSkills.py list。skills 列發行來源，localExtensions 只列本機額外的 cp-* 名稱，不讀內容、不代管私人檔案。既有專案改為代號前綴規則檔時，先核對所有複製、驗證及復原工具；同時存在新舊規則檔時 project-core 拒絕選用。
+
+## 新電腦安裝與日常更新
+
+Python 3.10 以上、Git。先確認 CODEX_HOME（預設家目錄下 .codex）。新機將本庫正式 main 複製到該目錄的 shared-rules，或讓 shared-rules.json 的 root 指向既有正式 checkout 絕對路徑。不要覆蓋已有設定。從該 checkout 執行以下命令，更新前確認工作樹乾淨、最新正式 Release 已對應此提交。
+
+    git pull --ff-only
+    python -X utf8 UserRuleSkills.py sync
+    python -X utf8 UserRuleSkills.py sync --apply
+    python -X utf8 RulesSkills.py list
+
+預覽不寫入，套用只管理發行清單。相同版本可重跑。遇同名未納管或手動修改的檔案先保留比對，不能強制覆蓋。首次合併已逐檔審閱的本機擴充時，可在 sync 預覽和套用各加 --adopt-json <本機清單>，JSON 只列已審閱且尚未受管的技能相對檔名（如 cp-cloud-ops/SKILL.md）與 SHA-256，內容變更即停止。此清單不公開，後續正常更新不帶此參數。還原用 UserRuleSkills.py rollback 預覽再加 --apply。新對話核對實際可用清單。各案仍依 AGENTS 校驗共用正文；有獨立試行工具時依其入口 sync。
+
+私人資料不在發行包。經授權者在 CODEX_HOME/crazyplay-private.json 設定 cloudHandbook、databaseRules 對應的本機檔案絕對路徑。不要放金鑰或提交此檔。未獲權限仍可使用其他技能。文字盤點的 scripts/audit.py 隨包驗證、安裝和還原。

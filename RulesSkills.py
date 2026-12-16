@@ -42,7 +42,7 @@ def validate(text,version,m):
   if x["module"]!="catalog":read_module(text,m,x["module"])
  if not set(range(2,10)).issubset(covered):raise ValueError("Unrouted section")
 def safe(root,rel):
- if not (rel in {"Tools/RulesSkills.py","Tools/rules-skills-manifest.json","Tools/rules-skills-installed.json","Tools/rules-skill-pilot.json"} or re.fullmatch(r"\.agents/skills/cp-[a-z0-9-]+/(?:SKILL\.md|agents/openai\.yaml)",rel)):raise ValueError("Not a managed skill path")
+ if not (rel==".agents/skills/cp-localization-audit/scripts/audit.py" or rel in {"Tools/RulesSkills.py","Tools/rules-skills-manifest.json","Tools/rules-skills-installed.json","Tools/rules-skill-pilot.json"} or re.fullmatch(r"\.agents/skills/cp-[a-z0-9-]+/(?:SKILL\.md|agents/openai\.yaml)",rel)):raise ValueError("Not a managed skill path")
  p=PurePosixPath(rel)
  if p.is_absolute() or ".." in p.parts or "\\" in rel or ":" in rel:raise ValueError("Unsafe relative path")
  path=Path(root).joinpath(*p.parts)
@@ -135,6 +135,10 @@ def unpack(text,version,assets):
   rel=x["name"]+"/SKILL.md";data=contents.pop(rel)
   if sha(data)!=x["sha256"]:raise ValueError("Skill checksum mismatch")
   wanted[".agents/skills/"+rel]=data
+  if x["name"]=="cp-localization-audit":
+   script="cp-localization-audit/scripts/audit.py";data=contents.pop(script)
+   if sha(data)!=x.get("auditSha256"):raise ValueError("Audit tool checksum mismatch")
+   wanted[".agents/skills/"+script]=data
   if x.get("uiSha256"):
    ui=x["name"]+"/agents/openai.yaml";data=contents.pop(ui)
    if sha(data)!=x["uiSha256"]:raise ValueError("UI checksum mismatch")

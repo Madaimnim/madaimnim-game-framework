@@ -1,7 +1,7 @@
 <!-- MADAIMNIM_GAME_FRAMEWORK_RULES -->
 # 跨專案通用規範
 
-RulesVersion: 2026-12-16.4
+RulesVersion: 2026-12-16.5
 
 閱讀順序見第0節。要求全文時須讀完，索引或摘要不代替正文。
 
@@ -49,6 +49,8 @@ RulesVersion: 2026-12-16.4
 已啟用按需 Skill 時，先依本案入口定位校驗過的共用根，再用 `python "<共用根>/RulesSkills.py" --central-root "<共用根>" read build-release --heading "<小節全名>"` 逐項讀第7節；本案確有同版 Tools/RulesSkills.py 時可沿該薄入口。跨節依上方任務表補讀，不假定每案都有專案內讀取器。
 
 ### 已明確啟用的按需 Skill 試行
+
+正式目錄由 RulesSkills.py list 提供，使用者層安裝／升級依 README 的 UserRuleSkills.py sync。文字盤點與校稿分別由 cp-localization-audit、cp-localization-review 接續第 5 節；雲端與平台資料庫由 cp-cloud-ops、cp-platform-database 定位私有來源。安裝不包含私有文件或操作權限。
 
 - 本組自訂技能統一分類為「瘋玩（CrazyPlay）」，顯示名稱為「瘋玩｜用途」，技能識別仍用 cp-*。使用者層安裝供同機其他專案發現；先定位當前專案，再讀其正式入口與差異，不以安裝路徑沿用別案設定。使用者層可見時仍須依下條確認該案啟用。此分類不保證產品介面具有自訂階層，跨機及既有對話須另驗證。
 

@@ -106,4 +106,4 @@ class RuleSkillsTests(unittest.TestCase):
   self.install();center=self.root/"shared";center.mkdir();(center/"COMMON_RULES.md").write_text(self.text,encoding="utf-8")
   out=io.StringIO()
   with patch.object(r.sys,"argv",["RulesSkills.py","--project-root",str(self.p),"--central-root",str(center),"list"]),contextlib.redirect_stdout(out):self.assertEqual(r.main(),0)
-  data=json.loads(out.getvalue());self.assertEqual(len(data["skills"]),10);self.assertNotIn("Multithreaded Rendering",out.getvalue())
+  data=json.loads(out.getvalue());self.assertEqual(len(data["skills"]),14);self.assertNotIn("Multithreaded Rendering",out.getvalue())
