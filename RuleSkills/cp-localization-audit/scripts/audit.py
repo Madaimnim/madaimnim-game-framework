@@ -10,18 +10,29 @@ def find(s, pattern):
     m = re.search(pattern, s, re.M)
     return m[1].strip() if m else ""
 
-def audit(root, web, collection=None, changed=None):
+def audit(root, web, collection=None, changed=None, table_dir=None):
     owners, bindings, links = [], [], {}
     selected = set(changed or [])
     issues, gaps, review = [], [], []
     assets = root / "Assets"
     if not assets.is_dir():
         raise SystemExit("Expected a Unity root containing Assets")
+    if table_dir:
+        folder=root/table_dir
+        if not selected or not folder.resolve().is_relative_to(assets.resolve()) or not table_dir.startswith("Assets/"):
+            raise ValueError("--table-dir requires --changed and an Assets/ path")
     if web:
         base = root / "Platforms/H5"
         entries = json.loads((base / "SourceManifest.json").read_bytes())["files"]
         files = {k: (root if r["common"] else base/"Source") / k
                  for k,r in entries.items() if k.startswith("Assets/")}
+    elif table_dir:
+        # Explicit daily scope only. Full discovery still inventories all Assets.
+        files={p.relative_to(root).as_posix():p for p in folder.rglob("*.asset")}
+        for k in selected:
+            p=root/k
+            if k.startswith("Assets/") and p.resolve().is_relative_to(assets.resolve()) and p.is_file():
+                files[k]=p
     else:
         files = {p.relative_to(root).as_posix():p for p in assets.rglob("*") if p.is_file()}
     tables, shared, fonts, sources, tools = {}, {}, {}, Counter(), []
@@ -32,7 +43,8 @@ def audit(root, web, collection=None, changed=None):
             guid = find(p.read_text(encoding="utf-8-sig"), r"^guid: (\w+)")
             if guid: markers.add(guid)
     for k,p in files.items():
-        if selected and k not in selected and (p.suffix != ".asset" or not re.search("localiz|table|"+re.escape(collection or "Shared Data"),k,re.I)): continue
+        if table_dir and k not in selected and not k.startswith(table_dir.rstrip("/")+"/"): continue
+        if not table_dir and selected and k not in selected and (p.suffix != ".asset" or not re.search("localiz|table|"+re.escape(collection or "Shared Data"),k,re.I)): continue
         if p.suffix not in (".cs",".asset",".unity",".prefab",".csv"): continue
         if not p.is_file() or not p.resolve().is_relative_to(root):
             gaps.append(k)
@@ -81,8 +93,10 @@ def audit(root, web, collection=None, changed=None):
                 if "m_TableEntryReference:" in b:
                     entry=find(b,r"m_KeyId: (\d+)")
                     if collection:
-                        for part in b.split("m_TableEntryReference:")[1:]:
-                            bindings.append((k,find(b,r"m_TableCollectionName: (.+)$"),find(part,r"m_KeyId: (\d+)"),find(part,r"m_Key: *(.*)$")))
+                        parts=b.split("m_TableEntryReference:")
+                        for before,part in zip(parts,parts[1:]):
+                            names=re.findall(r"m_TableCollectionName: ([^\n]+)",before)
+                            bindings.append((k,names[-1].strip() if names else "",find(part,r"m_KeyId: (\d+)"),find(part,r"m_Key: *(.*)$")))
                     local[obj]=entry
                     if entry and entry!="0": refs.append((k,entry))
                 if script in ("f4688fdb7df04437aeb418b961361dc5","9541d86e2fd84c1d9990edf0852d74ab"):
@@ -158,8 +172,9 @@ if __name__=="__main__":
     parser.add_argument("--collection")
     parser.add_argument("--summary",action="store_true")
     parser.add_argument("--changed",nargs="+")
+    parser.add_argument("--table-dir",help="Daily scope only. Include the source marker .meta among changed paths when applicable.")
     args=parser.parse_args()
-    result=audit(args.project.resolve(),args.h5,args.collection,args.changed)
+    result=audit(args.project.resolve(),args.h5,args.collection,args.changed,args.table_dir)
     if args.summary:
         print(json.dumps(dict(scope=result["scope"],partial=bool(args.changed),keys=sum(result["shared"].values()),tables=len(result["tables"]),tmp=result["tmp"],rows=result["textKeyRows"],
             **{k:[len(result[k]),result[k][:3]] for k in ("issues","gaps","review")}),ensure_ascii=False))

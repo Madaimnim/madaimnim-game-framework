@@ -34,6 +34,15 @@ class RuleSkillsTests(unittest.TestCase):
    self.assertIn('### CDN 回源改寫與共用影片',out)
    self.assertIn('先以隔離路徑驗證公開與簽名請求',out)
   self.assertNotIn('CDN 回源改寫與共用影片',r.read_module(self.text,self.m,'delivery-docs'))
+ def test_scoped_build(self):
+  b=r.read_module(self.text,self.m,"build-release")+"\n### Future\nkeep me\n"
+  exe=r.build_scope(b,["exe"],["none"])
+  for h in ["打包與進版確認","識別與檔名","完整包體集中","成品留存","keep me","第 5 節"]: self.assertIn(h,exe)
+  for h in ["### Android","### H5","### 平台 SDK","### CDN"]:self.assertNotIn(h,exe)
+  mixed=r.build_scope(b,["android","h5"],["none","mugua"])
+  for h in ["### Android","### AVPro","### H5","### 平台 SDK","### 木瓜／游點澀"]:self.assertIn(h,mixed)
+  self.assertEqual(mixed.count("### 成品留存"),1)
+  self.assertIn("### 平台與瀏覽器驗收矩陣",r.build_scope(b,["h5"],["none"]))
  def test_core_contains_inventory_and_conditional_reading(self):
   core=r.sections(self.text)[0]+r.sections(self.text)[1]
   self.assertIn('projectInventory',core)

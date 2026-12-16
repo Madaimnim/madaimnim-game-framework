@@ -22,6 +22,20 @@ def body(root):
  text=norm((Path(root)/"COMMON_RULES.md").read_bytes());m=re.search(r"(?m)^RulesVersion: (\d{4}-\d{2}-\d{2}\.\d+)$",text)
  if not text.startswith("<!-- MADAIMNIM_GAME_FRAMEWORK_RULES -->") or not m:raise ValueError("Not canonical rules")
  return text,m[1]
+def build_scope(block,targets,channels):
+ # Unknown sections and the preamble always survive.
+ targets=set(targets);channels=set(channels)
+ skip={"網頁與串流快取、更新及預熱","CDN 回源改寫與共用影片"}
+ if "android" not in targets:skip.update(["Android 共用正式簽章","AVPro Android 渲染與打包檢查"])
+ if "h5" not in targets:skip.update(["H5 啟動容量與縮包（要求打 H5 時執行）","H5 開始、聲音與行動瀏覽器畫面"])
+ if "h5" not in targets or not channels.intersection({"mugua","youdianse","all"}):skip.add("木瓜／游點澀 H5 固定啟動連結")
+ if channels=={"none"}:
+  skip.update(["平台 SDK 共用接入與授權續接","平台渠道差異與打包接線"])
+  if "h5" not in targets:skip.add("平台與瀏覽器驗收矩陣")
+ kept=[s for s in re.split(r"(?m)(?=^### )",block) if s and s.splitlines()[0][4:] not in skip]
+ if not any(s.startswith("### 打包與進版確認") for s in kept):raise ValueError("Missing build preflight")
+ return "".join(kept)+"\n涉及部署、快取、Manifest、回源或影片來源時依第 0 節另讀對應小節。\n"
+
 def read_module(text,m,module,heading=None):
  entry=next((x for x in m["skills"] if x["module"]==module),None)
  if entry is None or module=="catalog":raise ValueError("Use list for catalog; unknown module")
@@ -198,6 +212,8 @@ def main():
  sub=p.add_subparsers(dest="command",required=True)
  for name in ["core","list","project-core","sync"]:sub.add_parser(name)
  r=sub.add_parser("read");r.add_argument("module");r.add_argument("--heading")
+ r.add_argument("--target",choices=["exe","android","h5"],action="append")
+ r.add_argument("--channel",choices=["none","erolabs","mugua","youdianse","funplay","all"],action="append")
  r=sub.add_parser("project-read");r.add_argument("heading")
  r=sub.add_parser("rollback");r.add_argument("--apply",action="store_true")
  a=p.parse_args();a.project_root=a.project_root.resolve()
@@ -223,7 +239,12 @@ def main():
   validate(text,version,m)
   if a.command=="list":print(json.dumps({"version":version,"localExtensions":local_extensions(m),"scope":"CrazyPlay shared-rule catalog; localExtensions are local only; confirm user/project installation ledger and runtime availability","skills":[{k:x[k] for k in ["name","module","description","displayName"]} for x in m["skills"]]},ensure_ascii=False,indent=2))
   elif a.command=="core":ss=sections(text);print("RulesVersion: "+version+"\n"+ss[0]+ss[1])
-  elif a.command=="read":print("RulesVersion: "+version+"\n"+read_module(text,m,a.module,a.heading))
+  elif a.command=="read":
+   out=read_module(text,m,a.module,a.heading)
+   if a.target or a.channel:
+    if a.heading or a.module!="build-release" or not a.target:p.error("Use --target with read build-release only, without --heading")
+    out=build_scope(out,a.target,a.channel or ["all"])
+   print("RulesVersion: "+version+"\n"+out)
   else:
    core,chunks=project_parts(a.project_root)
    if a.command=="project-core":print(core)

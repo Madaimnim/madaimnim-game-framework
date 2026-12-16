@@ -27,6 +27,8 @@
 
 ## 按需讀取與技能安裝
 
+已啟用並校驗後，無平台 Windows 打包可用 python RulesSkills.py --central-root . read build-release --target exe --channel none。跨域補讀依正文第 0 節。
+
 - 已啟用專案依本案入口定位同版 `RulesSkills.py`；校驗正文及技能 manifest 後讀 `core`，再以 `read <module>`／`--heading` 取適用條款。`project-core`／`project-read` 僅用於已配置的專案必要限制與章節。不能假定每案都有 Tools/RulesSkills.py；缺件／混版沿正文要求退回全文。
 - 使用者層 cp-* 技能的發現與專案按需啟用是兩件事。已獲安裝授權時，從同版 Release 校驗 `UserRuleSkills.py`、`RulesSkills.py`、`RulesSkills.zip` 及正文，執行 `python UserRuleSkills.py sync` 預覽，加 `--apply` 套用；`rollback` 同樣先預覽。保護未知／被修改檔，不改內建技能或自動啟用其他專案。
 - 技能只路由唯一正文，不存條款副本，不新增遊戲、UI 或發布權限。實際可用技能以本次對話清單為準；其他電腦與既有對話須另驗證。

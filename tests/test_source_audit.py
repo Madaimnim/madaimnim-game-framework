@@ -25,5 +25,14 @@ class SourceTests(unittest.TestCase):
             for bad in ("textKey\nmissing\n","eng\nTitle\n"):
                 csv.write_text(bad)
                 self.assertTrue(run()["issues"])
+            csv.write_text("textKey\ntitle\n")
+            prefab.write_text(good+good[good.index("  m_TableCollectionName:"):].replace("abc","def"))
+            self.assertTrue(run()["issues"])
+            prefab.write_text(good)
+            t=a/"Tables"
+            t.mkdir()
+            for asset in a.glob("*.asset"): asset.rename(t/asset.name)
+            limited=audit(root,False,"UI",["Assets/test.prefab"],"Assets/Tables")
+            self.assertFalse(limited["issues"]+limited["gaps"])
             csv.unlink()
             self.assertTrue(run()["gaps"])
