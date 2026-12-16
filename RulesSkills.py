@@ -50,10 +50,18 @@ def safe(root,rel):
   if q==Path(root).parent:break
   if q.is_symlink() or (hasattr(q,"is_junction") and q.is_junction()):raise ValueError("Linked managed path")
  return path
+def project_rules_path(project):
+ candidates=[f for f in project.glob("*_PROJECT_RULES.md") if f.is_file()]
+ legacy=project/"PROJECT_RULES.md"
+ if legacy.exists():candidates.append(legacy)
+ if len(candidates)!=1:raise ValueError("Expected exactly one project rules file")
+ if candidates[0].is_symlink():raise ValueError("Linked project rules")
+ return candidates[0]
+
 def project_parts(project):
  config=json.loads((project/"Tools/rules-skill-pilot.json").read_text(encoding="utf-8"))
  if not config.get("enabled"):raise ValueError("Project not opted in")
- text=norm((project/"PROJECT_RULES.md").read_bytes());ms=list(re.finditer(r"(?m)^## (.+)$",text));chunks={}
+ text=norm(project_rules_path(project).read_bytes());ms=list(re.finditer(r"(?m)^## (.+)$",text));chunks={}
  for i,m in enumerate(ms):
   if m[1] in chunks:raise ValueError("Ambiguous project section")
   chunks[m[1]]=text[m.start():ms[i+1].start() if i+1<len(ms) else len(text)]
@@ -176,6 +184,11 @@ def install(project,text,version,assets):
   state["afterFiles"]["Tools/rules-skills-installed.json"]=sha(ledger_path.read_bytes())
   snap.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
  return m
+def local_extensions(m):
+ root=Path(os.environ.get("CODEX_HOME") or Path.home()/".codex")/"skills"
+ managed={x["name"] for x in m["skills"]}
+ return [p.parent.name for p in sorted(root.glob("cp-*/SKILL.md")) if p.parent.name not in managed and p.is_file()]
+
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project-root",type=Path,default=Path(__file__).resolve().parent.parent);p.add_argument("--central-root",type=Path)
  sub=p.add_subparsers(dest="command",required=True)
@@ -204,7 +217,7 @@ def main():
    m=install(a.project_root,text,version,fetch(version));print("Verified rule skills installed: "+m["rulesVersion"]);return 0
   if m is None:raise ValueError("Rule skills not installed")
   validate(text,version,m)
-  if a.command=="list":print(json.dumps({"version":version,"scope":"CrazyPlay shared-rule catalog; confirm user/project installation ledger and runtime availability","skills":[{k:x[k] for k in ["name","module","description","displayName"]} for x in m["skills"]]},ensure_ascii=False,indent=2))
+  if a.command=="list":print(json.dumps({"version":version,"localExtensions":local_extensions(m),"scope":"CrazyPlay shared-rule catalog; localExtensions are local only; confirm user/project installation ledger and runtime availability","skills":[{k:x[k] for k in ["name","module","description","displayName"]} for x in m["skills"]]},ensure_ascii=False,indent=2))
   elif a.command=="core":ss=sections(text);print("RulesVersion: "+version+"\n"+ss[0]+ss[1])
   elif a.command=="read":print("RulesVersion: "+version+"\n"+read_module(text,m,a.module,a.heading))
   else:

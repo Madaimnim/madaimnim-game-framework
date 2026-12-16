@@ -38,3 +38,5 @@
 舊入口同步沿既有更新器：`python UpdateRules.py --workspace-root <工作區> --sync-updater` 先預覽，加 `--apply` 套用；不是一般讀取的必要動作。指定基線覆核、失敗保護與回報仍依 AGENTS.md，不自行搬素材或提交遊戲 Git。
 
 回歸命令：`python -m unittest discover -s tests -v`。正文維持第0節及第1–9節的編號與既有小節名稱；調整位置或路由時，驗證按需讀取不漏條款，歷史由 Git／Release 回查。
+
+技能盤點用同版 RulesSkills.py list。skills 列發行來源，localExtensions 只列本機額外的 cp-* 名稱，不讀內容、不代管私人檔案。既有專案改為代號前綴規則檔時，先核對所有複製、驗證及復原工具；同時存在新舊規則檔時 project-core 拒絕選用。

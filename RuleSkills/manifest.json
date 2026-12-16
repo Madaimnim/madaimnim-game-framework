@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-16.2",
-  "commonSha256": "f52f30b6dd064c375b4bde0cef43484e6a3299e881b72552e431e7f8320b3ef1",
-  "readerSha256": "d271d398f34e99ae4f13c4f009819ca6a42d5bf7320c8c48028a2ebbc6fcf933",
+  "rulesVersion": "2026-12-16.3",
+  "commonSha256": "5b85ff799131ac77336d368a9c7ba0d42965e4d7c9c3223969e92baf97fb0478",
+  "readerSha256": "e07cfe3f8cbbad0f728f3b983659ee38621bb1d22cdda5470309ac5c5b06b2ce",
   "skills": [
     {
       "module": "files",
@@ -14,7 +14,7 @@
         }
       ],
       "displayName": "瘋玩｜檔案管理",
-      "sha256": "77f691e7250b97011093e961b129b56d2ec1ea6d89c8c6e3c789d699063aa3bc",
+      "sha256": "0674c961c30287a01c717bc219cf9de86a574edf9e00b87047a6b8cfe5af9aff",
       "uiSha256": "ac2197b359e58c81d742f159a5d608230d04b845d59cabf001488ab88f10063a"
     },
     {
@@ -27,7 +27,7 @@
         }
       ],
       "displayName": "瘋玩｜Unity 與 UI",
-      "sha256": "292020692c50109ce945c2405cdca0309014c11f200cf6f25b92d9c7fc8d260f",
+      "sha256": "ad2fe4ef9d66b0939cef8eb6ef54575da3f6526461a0964671a9e0bb8d42ba2d",
       "uiSha256": "1b1902c5bcf9875ae239ef92ce8319bde085b2c46996737c94f4f7ccb477f873"
     },
     {
@@ -40,7 +40,7 @@
         }
       ],
       "displayName": "瘋玩｜遊戲美術",
-      "sha256": "9bd76bcddc55fdd99e39598b3f48162dd38ecbd70700f9a41e3d3e2df9aeca1f",
+      "sha256": "b5b9e6218683baa349f9dee129050b3bae0f9b66dd474bdcd4be79c06fd84bce",
       "uiSha256": "98ecd833075c1dc765b69c50e7a542666e63fd9933e31ed5b50e5c235d32a3a3"
     },
     {
@@ -53,7 +53,7 @@
         }
       ],
       "displayName": "瘋玩｜文字與多語系",
-      "sha256": "c9e0ee5e045e4ffa3d650717f934364ddab849a624b075cac42353a6fab4024c",
+      "sha256": "9d6e574f18b538070c67552f5e846ed235a79a1396ce436e38bc664130e01ad3",
       "uiSha256": "8ff182a4c53b241d80034dc7cdaaec4e938a31a590eb90bc9fdea8b696bed2e5"
     },
     {
@@ -66,7 +66,7 @@
         }
       ],
       "displayName": "瘋玩｜問題驗證",
-      "sha256": "257080869b8b35edaf54e4fb3e1d4d5f9ea2cefe7c59ea630d52c619d0a38a98",
+      "sha256": "232113b13602e38918d3c844e81bfe18f1e4b08e500003c595b6dbec1ef6f55e",
       "uiSha256": "aceb796a4122ed24607180317893a38a2661b73bd7568daf6f8b24c02fe63de1"
     },
     {
@@ -79,7 +79,7 @@
         }
       ],
       "displayName": "瘋玩｜打包交付",
-      "sha256": "f85967b9bb33c4120fb004b0a2c79371f30508f3574e4441a7b6b9af7b51e447",
+      "sha256": "d7a3e890e4b1e88498445dda06956cbaf61bb95aa07be27eba9930a364b1bddf",
       "uiSha256": "4634785009ad3d31d36242d66a2cbb94dc19f9e8237560a3eb6eaa47097bad7f"
     },
     {
@@ -92,7 +92,7 @@
         }
       ],
       "displayName": "瘋玩｜成果文件",
-      "sha256": "ec2a0c35ac6f6c7da41d91245d5aa4f7123dcb82a979e1e227e4bad0565aabdf",
+      "sha256": "3e4217df2f126c125d21ee6f9c68b75479bd0556d2b22a04fe07f0275bea3c6e",
       "uiSha256": "5af118298a968ddecfb21bfd78d9ebf275bca61446e1729de514bb923d93b2b4"
     },
     {
@@ -105,7 +105,7 @@
         }
       ],
       "displayName": "瘋玩｜共用資源",
-      "sha256": "e72e353fe03085c6972b7d35da8bb12d06e42cfdced110833c338b6ea8f39b72",
+      "sha256": "3a9eb1570a34ab241060abe7457bd5199985eebf2c25f3788616e6d9234fb56b",
       "uiSha256": "7202da0b278d06b9621ddb268a637e42364f652d798fad31d592a75873d5031a"
     },
     {
@@ -136,7 +136,7 @@
         }
       ],
       "displayName": "瘋玩｜影片播放",
-      "sha256": "5b8c432764ba77a43a61cfbae5d2fcec09b346ccec37e72ad57a5e987dd53fba",
+      "sha256": "c6d928ccddc4d6bfc2204a45c6bbb9cf8939514a67c8421af54663d27971a801",
       "uiSha256": "5cb785c494a4928f331a9e6dc0c6ed2c6c61f520e7e8402b141cdedf56ec90da"
     },
     {
@@ -145,7 +145,7 @@
       "description": "瘋玩（CrazyPlay）共用技能：詢問有哪些 Skill、可用哪些技能、某類任務可選項或本次讀過哪些 Skill。",
       "selectors": [],
       "displayName": "瘋玩｜技能目錄",
-      "sha256": "6a2147bfbc589d061498453780c10ee15a05a71457a63324d5c334e5f76a5587",
+      "sha256": "35e6f1ca317966023feb4f73c1662670ece8d78de7b1258bc8dd49e6ea9d579e",
       "uiSha256": "ec38693eaa221eafca40d0c56dee3ca4b95f5158bba6be42de175e7cec8b68f2"
     }
   ]

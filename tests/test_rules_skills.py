@@ -14,6 +14,15 @@ class RuleSkillsTests(unittest.TestCase):
   self.assets={"RulesSkills.py":(ROOT/"RulesSkills.py").read_bytes(),"RulesSkills.zip":(ROOT/"RulesSkills.zip").read_bytes()}
  def install(self):
   with patch.object(r,"snapshot_path",return_value=self.root/"snapshot.json"):return r.install(self.p,self.text,self.version,self.assets)
+ def test_named_rules(self):
+  f=self.p/"Sample_PROJECT_RULES.md";f.write_text("# Sample\n## Required\nCurrent")
+  self.assertIn("Current",r.project_parts(self.p)[0])
+  (self.p/"PROJECT_RULES.md").write_text("obsolete")
+  with self.assertRaises(ValueError):r.project_parts(self.p)
+ def test_local_extensions(self):
+  folder=self.root/"skills"/"cp-example";folder.mkdir(parents=True);(folder/"SKILL.md").write_text("private")
+  with patch.dict("os.environ",{"CODEX_HOME":str(self.root)}):
+   self.assertEqual(r.local_extensions(self.m),["cp-example"])
  def test_canonical_coverage(self):
   r.validate(self.text,self.version,self.m);ss=r.sections(self.text)
   for n in range(2,10):
