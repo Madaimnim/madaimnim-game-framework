@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-16.8",
-  "commonSha256": "26d297268903619b5180d0e18dc13b3cc263546818d2ffd584644c1010b6a0f6",
+  "rulesVersion": "2026-12-17.1",
+  "commonSha256": "5418c685726f133ee0c2f73855560e049ff20010a18eab8eb3a06f23a0af25a3",
   "readerSha256": "675e388c635000d82b976d834c042a51e65c076caeba92303da18b7957f8426f",
   "skills": [
     {
@@ -161,7 +161,7 @@
         }
       ],
       "displayName": "瘋玩｜雲端維運",
-      "sha256": "852a404c2ee5a6bf02c106726d5343c775c6a5faf0c52215164fb6ebd5f5805f",
+      "sha256": "c113977277218c989792af1e08d04af7405e01abf283903c0ea7dce87d5a623e",
       "uiSha256": "f0c4b07ad59953c17ea356438e2c44bbefc990f3a866ccd004a1a2950bd9ab0d"
     },
     {
