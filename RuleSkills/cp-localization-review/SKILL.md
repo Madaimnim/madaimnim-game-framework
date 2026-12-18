@@ -13,6 +13,8 @@ metadata:
 
 ## 接續與精簡閱讀
 
+先按通用規範第 5 節核對工程根 `LocalizationReview/<作品代號>/review-ledger.json`，正式操作省略 --history，該參數僅供隔離測試。既有作品無檔先查私人 Git 和舊進度，禁止空白重啟。搬移前確認無寫入或鎖，核對來源、作品、筆數及 SHA-256，搬後比對續校與例外，更新原入口。新作另建空物件，禁止複製原作紀錄。清理 AIWorkspace 時保留尚未確認搬妥的歷史紀錄。
+
 先確認作品、正式表、語系和唯一私人進度檔。每批以 100–200 格為目標，保留同組選項與完整情境。每格按 Key、語系、原文、現譯、上下文、術語及規則版本核對指紋。每次只登記同一批同一輪實讀過的項目。通過也須專屬短理由，禁止預填、批量套話或把已修改當成已審。先登記修訂建議，獲准改字後重讀新指紋。進度與已修改範圍不同時分列缺口，不自動追認。
 
 支援 SharedLocale.py 的作品先查 --help。有 focus 時用 focus --lang en --summary 看進度，再用 focus --lang en --batch N --page PAGE --round 1 讀當輪，按作品替換參數，跨批分查。context only 只供參考。相同參數加 --ticket 當次值 --accept 私人決策檔.jsonl，逐行寫 key、decision、reason，依需加 add、checks、resolution。確認 verified、例外與下一筆。無 focus 時用本作等效工具，保留相同證據要求。傳統 review 模式另需 lang、mark、round。語系與全案分別用 review --lang en --gate 和 review --gate 驗收。未接入、證據不足或工具阻擋須列出缺口，不直接改紀錄。
