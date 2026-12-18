@@ -207,10 +207,65 @@ def local_extensions(m):
  managed={x["name"] for x in m["skills"]}
  return [p.parent.name for p in sorted(root.glob("cp-*/SKILL.md")) if p.parent.name not in managed and p.is_file()]
 
+def temporary_inventory(project,group=None):
+ """Read metadata only. A review flag never implies permission to delete."""
+ import stat,time
+ workspace=project.parent
+ ai=workspace/"AIWorkspace"
+ temp=ai/"Temporary"
+ config=ai/"H5Source.json"
+ def linked(s):
+  return stat.S_ISLNK(s.st_mode) or bool(getattr(s,"st_file_attributes",0)&1024)
+ for p in (ai,temp,config):
+  if linked(p.lstat()):raise ValueError("Linked inventory root or source configuration")
+ if not project.is_dir() or not temp.is_dir():raise ValueError("Expected project and Temporary directories")
+ cfg=json.loads(config.read_text(encoding="utf-8-sig"))
+ protected=[]
+ for key in ("projectPath","sourceRoot","originProject","manifest","buildTool","outputRoot"):
+  if key not in cfg:continue
+  path=Path(cfg[key])
+  if not path.is_absolute():raise ValueError("Unresolved source: "+key)
+  required=key in ("projectPath","sourceRoot")
+  if required and not path.is_dir():raise ValueError("Missing source: "+key)
+  protected.extend((path,path.resolve()))
+ if not ("projectPath" in cfg or "sourceRoot" in cfg):raise ValueError("Unknown H5 source")
+ if group:
+  if group in (".","..") or not re.fullmatch(r"[\w.-]+",group):raise ValueError("Expected one folder name")
+  temp=temp/group
+  if linked(temp.lstat()) or not temp.is_dir():raise ValueError("Unsafe group")
+ now=time.time()
+ rows=[]
+ for entry in temp.iterdir():
+  scan=entry
+  if os.name=="nt" and not str(entry).startswith("\\\\"):
+   scan=Path("\\\\?\\"+str(entry))
+  pending=[scan];size=count=skipped=0;latest=0
+  locked=any(entry.is_relative_to(p) or p.is_relative_to(entry) for p in protected)
+  while pending:
+   path=pending.pop()
+   s=path.lstat()
+   if linked(s):
+    skipped+=1
+    continue
+   if stat.S_ISDIR(s.st_mode):
+    with os.scandir(path) as children:
+     pending.extend(Path(item.path) for item in children)
+    continue
+   if not stat.S_ISREG(s.st_mode):
+    skipped+=1
+    continue
+   count+=1;size+=s.st_size;latest=max(latest,s.st_mtime)
+   if path.name=="UnityLockfile":locked=True
+  days=int((now-latest)//86400) if latest else None
+  state="protected" if locked else "incomplete" if skipped else "review" if size>=2**30 or (days is not None and days>=7) else "inventory"
+  rows.append(dict(name=entry.name,files=count,bytes=size,daysSinceNewestFile=days,skippedLinksOrSpecial=skipped,status=state))
+ return sorted(rows,key=lambda x:(-x["bytes"],x["name"]))
+
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project-root",type=Path,default=Path(__file__).resolve().parent.parent);p.add_argument("--central-root",type=Path)
  sub=p.add_subparsers(dest="command",required=True)
  for name in ["core","list","project-core","sync"]:sub.add_parser(name)
+ r=sub.add_parser("inventory");r.add_argument("--group")
  r=sub.add_parser("read");r.add_argument("module");r.add_argument("--heading")
  r.add_argument("--target",choices=["exe","android","h5"],action="append")
  r.add_argument("--channel",choices=["none","erolabs","mugua","youdianse","funplay","all"],action="append")
@@ -237,6 +292,8 @@ def main():
    m=install(a.project_root,text,version,fetch(version));print("Verified rule skills installed: "+m["rulesVersion"]);return 0
   if m is None:raise ValueError("Rule skills not installed")
   validate(text,version,m)
+  if a.command=="inventory":
+   print(json.dumps(temporary_inventory(a.project_root,a.group),ensure_ascii=False));return 0
   if a.command=="list":print(json.dumps({"version":version,"localExtensions":local_extensions(m),"scope":"CrazyPlay shared-rule catalog; localExtensions are local only; confirm user/project installation ledger and runtime availability","skills":[{k:x[k] for k in ["name","module","description","displayName"]} for x in m["skills"]]},ensure_ascii=False,indent=2))
   elif a.command=="core":ss=sections(text);print("RulesVersion: "+version+"\n"+ss[0]+ss[1])
   elif a.command=="read":
