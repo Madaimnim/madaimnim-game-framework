@@ -122,3 +122,25 @@ class RuleSkillsTests(unittest.TestCase):
   (self.p/"PROJECT_RULES.md").write_text("## Required\nChanged")
   with self.assertRaises(ValueError):r.project_parts(self.p)
   with self.assertRaises(ValueError):self.install()
+ def test_page_boundaries_and_change(self):
+  def emit(text,page):
+   out,err=io.StringIO(),io.StringIO()
+   with contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):r.emit_rules(text,page)
+   return out.getvalue(),err.getvalue()
+  text="甲\n"*3001
+  raw,hint=emit(text,None)
+  self.assertEqual(raw,text+"\n");self.assertIn("--page 3",hint)
+  parts=[]
+  for n in (1,2,3):
+   response,_=emit(text,n)
+   head,rest=response.split("\n",1)
+   body,tail=rest[:-1].rsplit("\n",1)
+   self.assertEqual(tail,"END "+head)
+   parts.append(body)
+  self.assertEqual("".join(parts),text)
+  self.assertNotEqual(emit(text,1)[0],emit(text+"!",1)[0])
+ def test_mark_required(self):
+  (self.p/"PROJECT_RULES.md").write_text("## Required\nKeep\n## Extra\nDetail")
+  core,_=r.project_parts(self.p)
+  self.assertIn("[core] Required",core)
+  self.assertNotIn("[core] Extra",core)

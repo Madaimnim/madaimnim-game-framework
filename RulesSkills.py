@@ -86,7 +86,7 @@ def project_parts(project):
  required=config["projectCoreHeadings"]
  if any(h not in chunks for h in required):raise ValueError("Required project constraint missing")
  prefix=text[:ms[0].start()] if ms else text
- index="\n## Project section index\n"+"\n".join("- "+h+" ("+str(len(t))+" chars)" for h,t in chunks.items())+"\n"
+ index="\n## Project section index\n"+"\n".join(("- [core] " if h in required else "- ")+h+" ("+str(len(t))+" chars)" for h,t in chunks.items())+"\n"
  return prefix+"\n".join(chunks[h] for h in required)+index,chunks
 def snapshot_path(project):
  p=subprocess.run(["git","-C",str(project),"rev-parse","--absolute-git-dir"],capture_output=True,check=True)
@@ -225,12 +225,26 @@ def check_target(project,expected):
   if (parent/"ProjectSettings/ProjectVersion.txt").is_file() and parent.resolve()!=project:
    raise ValueError("Working in another Unity project")
 
+PAGE_SIZE=3000
 def rule_page(text,page):
  if page is None:return text
- n=3000
+ n=PAGE_SIZE
  total=max(1,(len(text)+n-1)//n)
  if not 1<=page<=total:raise ValueError("Invalid page")
  return f"[{page}/{total}]\n"+text[(page-1)*n:page*n]
+
+def emit_rules(text,page):
+ block=rule_page(text,page)
+ total=max(1,(len(text)+PAGE_SIZE-1)//PAGE_SIZE)
+ if page is None:
+  if total>1:print(f"長文共 {total} 頁。截斷時用 --page 1 至 --page {total} 補讀。",file=sys.stderr)
+  print(block)
+  return
+ label,payload=block.split("\n",1)
+ mark=label+" "+sha(text.encode())[:16]
+ print(mark)
+ print(payload)
+ print("END "+mark)
 
 def temporary_inventory(project,group=None,area="temporary"):
  """Read metadata only. A review flag never implies permission to delete."""
@@ -344,17 +358,17 @@ def main():
     rows=[r for i,r in enumerate(rows) if i<a.top or (not all_protected and r["status"]=="protected") or r["skippedLinksOrSpecial"] or r["unityProjects"]]
    print(json.dumps(rows,ensure_ascii=False));return 0
   if a.command=="list":print(json.dumps({"version":version,"localExtensions":local_extensions(m),"scope":"CrazyPlay shared-rule catalog; localExtensions are local only; confirm user/project installation ledger and runtime availability","skills":[{k:x[k] for k in ["name","module","description","displayName"]} for x in m["skills"]]},ensure_ascii=False,indent=2))
-  elif a.command=="core":ss=sections(text);print(rule_page("RulesVersion: "+version+"\n"+ss[0]+ss[1],a.page))
+  elif a.command=="core":ss=sections(text);emit_rules("RulesVersion: "+version+"\n"+ss[0]+ss[1],a.page)
   elif a.command=="read":
    out=read_module(text,m,a.module,a.heading)
    if a.target or a.channel:
     if a.heading or a.module!="build-release" or not a.target:p.error("Use --target with read build-release only, without --heading")
     out=build_scope(out,a.target,a.channel or ["all"])
-   print(rule_page("RulesVersion: "+version+"\n"+out,a.page))
+   emit_rules("RulesVersion: "+version+"\n"+out,a.page)
   else:
    core,chunks=project_parts(a.project_root)
-   if a.command=="project-core":print(rule_page(core,a.page))
-   elif a.heading in chunks:print(rule_page(chunks[a.heading],a.page))
+   if a.command=="project-core":emit_rules(core,a.page)
+   elif a.heading in chunks:emit_rules(chunks[a.heading],a.page)
    else:raise ValueError("Unknown project heading; use project-core")
   return 0
  except Exception as error:

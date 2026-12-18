@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-18.4",
-  "commonSha256": "b7c0634a86623ccaab1fd89ff127022c78f5217b8d2b6b6136ac0934fb7bb775",
-  "readerSha256": "1c6b2cdb512798a85a9e2f098b8f424f102735c3b5fd8e078e73c4f1cdad2a36",
+  "rulesVersion": "2026-12-18.5",
+  "commonSha256": "a7dfae2842c571dc6a54bee3ca95be88feb97f7f49b4fe9d64a87a0ef8487f88",
+  "readerSha256": "90c054bbb1f1abe4bcab07a71d3405a319a1b69e341a7f4c4b9d4cc36c49dd19",
   "skills": [
     {
       "module": "files",
