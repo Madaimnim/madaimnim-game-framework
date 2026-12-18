@@ -49,19 +49,25 @@ def write_files(root,wanted):
    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:tmp=Path(f.name);f.write(data)
    os.replace(tmp,p)
 
-def sync(user,text,version,assets,apply=False,reviewed=None):
+def sync(user,text,version,assets,apply=False,reviewed=None,only=None):
  user=user.resolve();root=user/"skills";old=load_state(user)
  if old and old.get("rolledBack"):old=None
  m,files,_=rules.unpack(text,version,assets)
  wanted={rel[len(".agents/skills/"): ]:data for rel,data in files.items()}
  previous=dict(old["files"]) if old else {}
+ if only:
+  if not old or reviewed is not None or only not in {x["name"] for x in m["skills"]}:
+   raise ValueError("Select one already managed skill")
+  wanted={k:v for k,v in wanted.items() if k.startswith(only+"/")}
+  previous={k:v for k,v in previous.items() if k.startswith(only+"/")}
+  if not previous or set(previous)!=set(wanted):raise ValueError("Partial sync requires matching managed paths")
  for rel,digest in (reviewed or {}).items():
   if rel not in wanted or rel in previous or not re.fullmatch("[0-9a-f]{64}",digest):
    raise ValueError("Only reviewed, unmanaged release files can be adopted: "+rel)
   previous[rel]=digest
  check_files(root,previous,wanted)
  before={rel:safe(root,rel).read_bytes() if safe(root,rel).exists() else None for rel in set(previous)|set(wanted)}
- report={"category":"瘋玩（CrazyPlay）","version":version,"scope":"user","skillsRoot":str(root),"apply":apply,"skills":[x["displayName"] for x in m["skills"]],"gameChanges":False,"projectOptInChanges":False}
+ report={"category":"瘋玩（CrazyPlay）","version":version,"scope":"user","skillsRoot":str(root),"apply":apply,"skills":[x["displayName"] for x in m["skills"] if not only or x["name"]==only],"gameChanges":False,"projectOptInChanges":False}
  if not apply:return report
  original=dict(old["originalFiles"]) if old else {}
  for rel,b in before.items():
@@ -70,6 +76,9 @@ def sync(user,text,version,assets,apply=False,reviewed=None):
  try:
   write_files(root,{**{k:None for k in set(previous)-set(wanted)},**wanted})
   ledger={"version":version,"files":{k:rules.sha(v) for k,v in wanted.items()},"originalFiles":original,"rolledBack":False}
+  if only:
+   ledger={**old,"files":{**old["files"],**ledger["files"]},"originalFiles":original,
+           "skillVersions":{**old.get("skillVersions",{}),only:version}}
   write_state(user,ledger)
  except Exception:
   write_files(root,before)
@@ -99,6 +108,7 @@ def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument("--codex-home",type=Path,default=home());p.add_argument("--central-root",type=Path)
  sub=p.add_subparsers(dest="command",required=True)
  for command in ["sync","rollback"]:s=sub.add_parser(command);s.add_argument("--apply",action="store_true")
+ sub.choices["sync"].add_argument("--only")
  sub.choices["sync"].add_argument("--adopt-json",type=Path,help="Reviewed local extension paths and SHA256 values, only for first migration")
  a=p.parse_args()
  try:
@@ -111,7 +121,7 @@ def main():
    with urlopen(base+"SHA256SUMS.txt",timeout=30) as response:sums={name:value for value,name in (line.split() for line in response.read(rules.LIMIT).decode().splitlines())}
    for name in ["RulesSkills.py","UserRuleSkills.py"]:
     if rules.sha((Path(__file__).parent/name).read_bytes())!=sums.get(name):raise ValueError("Local installer/reader differs from published release: "+name)
-   result=sync(a.codex_home,text,version,rules.fetch(version),a.apply,json.loads(a.adopt_json.read_text(encoding="utf-8-sig")) if a.adopt_json else None)
+   result=sync(a.codex_home,text,version,rules.fetch(version),a.apply,json.loads(a.adopt_json.read_text(encoding="utf-8-sig")) if a.adopt_json else None,a.only)
   print(json.dumps(result,ensure_ascii=False,indent=2));return 0
  except Exception as error:print("CrazyPlay skills unchanged or restored: "+str(error),file=sys.stderr);return 1
 if __name__=="__main__":sys.exit(main())

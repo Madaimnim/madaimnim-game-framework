@@ -74,8 +74,12 @@ def project_rules_path(project):
 
 def project_parts(project):
  config=json.loads((project/"Tools/rules-skill-pilot.json").read_text(encoding="utf-8"))
- if not config.get("enabled"):raise ValueError("Project not opted in")
- text=norm(project_rules_path(project).read_bytes());ms=list(re.finditer(r"(?m)^## (.+)$",text));chunks={}
+ if config.get("enabled") is not True:raise ValueError("Project not opted in")
+ if "projectId" in config:check_target(project,config["projectId"])
+ text=norm(project_rules_path(project).read_bytes())
+ if "projectRulesSha256" in config and sha(text.encode())!=config["projectRulesSha256"]:
+  raise ValueError("Project rules changed; review required sections before using index")
+ ms=list(re.finditer(r"(?m)^## (.+)$",text));chunks={}
  for i,m in enumerate(ms):
   if m[1] in chunks:raise ValueError("Ambiguous project section")
   chunks[m[1]]=text[m.start():ms[i+1].start() if i+1<len(ms) else len(text)]
@@ -161,7 +165,7 @@ def unpack(text,version,assets):
  return m,wanted,blob
 def install(project,text,version,assets):
  config=json.loads((project/"Tools/rules-skill-pilot.json").read_text(encoding="utf-8"))
- if not config.get("enabled"):raise ValueError("Explicit opt-in required")
+ if not config.get("enabled") or config.get("readOnly"):raise ValueError("Explicit installation opt-in required")
  m,wanted,blob=unpack(text,version,assets)
  if config.get("skillScope")=="user":wanted={}
  wanted["Tools/RulesSkills.py"]=assets["RulesSkills.py"];wanted["Tools/rules-skills-manifest.json"]=blob
@@ -207,30 +211,57 @@ def local_extensions(m):
  managed={x["name"] for x in m["skills"]}
  return [p.parent.name for p in sorted(root.glob("cp-*/SKILL.md")) if p.parent.name not in managed and p.is_file()]
 
-def temporary_inventory(project,group=None):
+def check_target(project,expected):
+ if not expected or not re.fullmatch(r"[A-Za-z0-9_-]+",expected):
+  raise ValueError("Supply the intended project ID via --expect")
+ if project.name not in (expected,expected+"_Project") or (project.name!=expected and project.parent.name!=expected):
+  raise ValueError("Task ID does not match project/workspace")
+ gitroot=subprocess.check_output(["git","-C",str(project),"rev-parse","--show-toplevel"]).decode("utf-8").strip()
+ if Path(gitroot).resolve()!=project or not (project/"ProjectSettings/ProjectVersion.txt").is_file():
+  raise ValueError("Expected the Unity Git root")
+ for parent in [Path.cwd(),*Path.cwd().parents]:
+  if (parent/"AIWorkspace/H5Source.json").is_file() and parent.resolve()!=project.parent:
+   raise ValueError("Working in another workspace")
+  if (parent/"ProjectSettings/ProjectVersion.txt").is_file() and parent.resolve()!=project:
+   raise ValueError("Working in another Unity project")
+
+def rule_page(text,page):
+ if page is None:return text
+ n=3000
+ total=max(1,(len(text)+n-1)//n)
+ if not 1<=page<=total:raise ValueError("Invalid page")
+ return f"[{page}/{total}]\n"+text[(page-1)*n:page*n]
+
+def temporary_inventory(project,group=None,area="temporary"):
  """Read metadata only. A review flag never implies permission to delete."""
  import stat,time
  workspace=project.parent
  ai=workspace/"AIWorkspace"
- temp=ai/"Temporary"
+ temp={"temporary":ai/"Temporary","library":project/"Library","localization":ai/"Localization"}[area]
  config=ai/"H5Source.json"
  def linked(s):
   return stat.S_ISLNK(s.st_mode) or bool(getattr(s,"st_file_attributes",0)&1024)
  for p in (ai,temp,config):
   if linked(p.lstat()):raise ValueError("Linked inventory root or source configuration")
- if not project.is_dir() or not temp.is_dir():raise ValueError("Expected project and Temporary directories")
+ if not project.is_dir() or not temp.is_dir():raise ValueError("Expected project and requested inventory directories")
  cfg=json.loads(config.read_text(encoding="utf-8-sig"))
- protected=[]
+ protected=[project/"Library/H5Build/Current"]
+ if "projectPath" in cfg and not Path(cfg["projectPath"]).resolve().is_relative_to(workspace):raise ValueError("Source outside workspace")
+ if "originProject" in cfg and Path(cfg["originProject"]).resolve()!=project:
+  raise ValueError("H5 origin differs from project")
+ if "sourceRoot" in cfg and not Path(cfg["sourceRoot"]).resolve().is_relative_to(workspace):
+  raise ValueError("H5 source outside workspace")
  for key in ("projectPath","sourceRoot","originProject","manifest","buildTool","outputRoot"):
   if key not in cfg:continue
   path=Path(cfg[key])
   if not path.is_absolute():raise ValueError("Unresolved source: "+key)
   required=key in ("projectPath","sourceRoot")
   if required and not path.is_dir():raise ValueError("Missing source: "+key)
-  protected.extend((path,path.resolve()))
+  if key!="originProject":protected.extend((path,path.resolve()))
  if not ("projectPath" in cfg or "sourceRoot" in cfg):raise ValueError("Unknown H5 source")
  if group:
   if group in (".","..") or not re.fullmatch(r"[\w.-]+",group):raise ValueError("Expected one folder name")
+  if group.rstrip(". ")!=group or (temp/group).is_reserved():raise ValueError("Unsafe group")
   temp=temp/group
   if linked(temp.lstat()) or not temp.is_dir():raise ValueError("Unsafe group")
  now=time.time()
@@ -239,8 +270,9 @@ def temporary_inventory(project,group=None):
   scan=entry
   if os.name=="nt" and not str(entry).startswith("\\\\"):
    scan=Path("\\\\?\\"+str(entry))
-  pending=[scan];size=count=skipped=0;latest=0
+  pending=[scan];size=count=skipped=0;latest=0;projects=[]
   locked=any(entry.is_relative_to(p) or p.is_relative_to(entry) for p in protected)
+  if area=="library" and (project/"Temp/UnityLockfile").exists():locked=True
   while pending:
    path=pending.pop()
    s=path.lstat()
@@ -256,20 +288,26 @@ def temporary_inventory(project,group=None):
     continue
    count+=1;size+=s.st_size;latest=max(latest,s.st_mtime)
    if path.name=="UnityLockfile":locked=True
+   if path.name=="ProjectVersion.txt" and path.parent.name=="ProjectSettings":
+    projects.append(str(path.parent.parent.relative_to(scan.parent)))
   days=int((now-latest)//86400) if latest else None
   state="protected" if locked else "incomplete" if skipped else "review" if size>=2**30 or (days is not None and days>=7) else "inventory"
-  rows.append(dict(name=entry.name,files=count,bytes=size,daysSinceNewestFile=days,skippedLinksOrSpecial=skipped,status=state))
+  rows.append(dict(name=entry.name,files=count,bytes=size,daysSinceNewestFile=days,skippedLinksOrSpecial=skipped,status=state,unityProjects=sorted(projects)))
  return sorted(rows,key=lambda x:(-x["bytes"],x["name"]))
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project-root",type=Path,default=Path(__file__).resolve().parent.parent);p.add_argument("--central-root",type=Path)
  sub=p.add_subparsers(dest="command",required=True)
- for name in ["core","list","project-core","sync"]:sub.add_parser(name)
- r=sub.add_parser("inventory");r.add_argument("--group")
- r=sub.add_parser("read");r.add_argument("module");r.add_argument("--heading")
+ for name in ["core","list","project-core","sync"]:
+  r=sub.add_parser(name)
+  if name in ("core","project-core"):r.add_argument("--page",type=int)
+ r=sub.add_parser("inventory");r.add_argument("--group");r.add_argument("--expect",required=True)
+ r.add_argument("--area",choices=["temporary","library","localization"],default="temporary")
+ r.add_argument("--top",type=int)
+ r=sub.add_parser("read");r.add_argument("--page",type=int);r.add_argument("module");r.add_argument("--heading")
  r.add_argument("--target",choices=["exe","android","h5"],action="append")
  r.add_argument("--channel",choices=["none","erolabs","mugua","youdianse","funplay","all"],action="append")
- r=sub.add_parser("project-read");r.add_argument("heading")
+ r=sub.add_parser("project-read");r.add_argument("heading");r.add_argument("--page",type=int)
  r=sub.add_parser("rollback");r.add_argument("--apply",action="store_true")
  a=p.parse_args();a.project_root=a.project_root.resolve()
  try:
@@ -293,20 +331,33 @@ def main():
   if m is None:raise ValueError("Rule skills not installed")
   validate(text,version,m)
   if a.command=="inventory":
-   print(json.dumps(temporary_inventory(a.project_root,a.group),ensure_ascii=False));return 0
+   check_target(a.project_root,a.expect)
+   if a.top is not None and a.top<1:raise ValueError("Invalid --top")
+   rows=temporary_inventory(a.project_root,a.group,a.area)
+   if a.area=="library" and (a.project_root/"Temp/UnityLockfile").exists():
+    print("Unity lock present: treat all Library entries as protected",file=sys.stderr)
+   git=["git","--no-optional-locks","-C",str(a.project_root),"ls-files","-z","--others","--exclude-standard"]
+   untracked=subprocess.check_output(git).count(b"\0")
+   print(f"{a.expect} {a.project_root} {a.area} rows={len(rows)} untracked={untracked}",file=sys.stderr)
+   if a.top:
+    all_protected=all(r["status"]=="protected" for r in rows)
+    rows=[r for i,r in enumerate(rows) if i<a.top or (not all_protected and r["status"]=="protected") or r["skippedLinksOrSpecial"] or r["unityProjects"]]
+   print(json.dumps(rows,ensure_ascii=False));return 0
   if a.command=="list":print(json.dumps({"version":version,"localExtensions":local_extensions(m),"scope":"CrazyPlay shared-rule catalog; localExtensions are local only; confirm user/project installation ledger and runtime availability","skills":[{k:x[k] for k in ["name","module","description","displayName"]} for x in m["skills"]]},ensure_ascii=False,indent=2))
-  elif a.command=="core":ss=sections(text);print("RulesVersion: "+version+"\n"+ss[0]+ss[1])
+  elif a.command=="core":ss=sections(text);print(rule_page("RulesVersion: "+version+"\n"+ss[0]+ss[1],a.page))
   elif a.command=="read":
    out=read_module(text,m,a.module,a.heading)
    if a.target or a.channel:
     if a.heading or a.module!="build-release" or not a.target:p.error("Use --target with read build-release only, without --heading")
     out=build_scope(out,a.target,a.channel or ["all"])
-   print("RulesVersion: "+version+"\n"+out)
+   print(rule_page("RulesVersion: "+version+"\n"+out,a.page))
   else:
    core,chunks=project_parts(a.project_root)
-   if a.command=="project-core":print(core)
-   elif a.heading in chunks:print(chunks[a.heading])
+   if a.command=="project-core":print(rule_page(core,a.page))
+   elif a.heading in chunks:print(rule_page(chunks[a.heading],a.page))
    else:raise ValueError("Unknown project heading; use project-core")
   return 0
- except Exception as error:print("Skill trial unavailable; preserve files and read full canonical/project rules: "+str(error),file=sys.stderr);return 1
+ except Exception as error:
+  prefix="Inventory stopped; verify target and sources before continuing: " if a.command=="inventory" else "Skill trial unavailable; preserve files and read full canonical/project rules: "
+  print(prefix+str(error),file=sys.stderr);return 1
 if __name__=="__main__":sys.exit(main())

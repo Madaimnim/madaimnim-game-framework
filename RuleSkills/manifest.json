@@ -1,21 +1,21 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-18.3",
-  "commonSha256": "fe4639bcc2caf48355844905f67f0a41adacf2fab6d201998a868095042996e2",
-  "readerSha256": "eb70509b364291de2926d040a09a302a7c3bc7d61f30427fa025809478b20b87",
+  "rulesVersion": "2026-12-18.4",
+  "commonSha256": "b7c0634a86623ccaab1fd89ff127022c78f5217b8d2b6b6136ac0934fb7bb775",
+  "readerSha256": "1c6b2cdb512798a85a9e2f098b8f424f102735c3b5fd8e078e73c4f1cdad2a36",
   "skills": [
     {
       "module": "files",
       "name": "cp-files",
-      "description": "瘋玩（CrazyPlay）共用技能：專案檔案歸屬、搬移、清理及舊美術留存；詢問功能不自動清理。",
+      "description": "瘋玩（CrazyPlay）共用技能：查空間占用、歷史暫存、測試副本、快取、備份、檔案歸屬、搬移、清理及舊美術留存。",
       "selectors": [
         {
           "section": 2
         }
       ],
       "displayName": "瘋玩｜檔案管理",
-      "sha256": "0674c961c30287a01c717bc219cf9de86a574edf9e00b87047a6b8cfe5af9aff",
-      "uiSha256": "ac2197b359e58c81d742f159a5d608230d04b845d59cabf001488ab88f10063a"
+      "sha256": "6038755bb8df7fa53443e66873d09f13af55ddd1ae1bc357a78b5b7086796cd1",
+      "uiSha256": "3827fc7a5d5f237185b4f39fd247f6c88bed2658e865197d7d73eb13203d4f64"
     },
     {
       "module": "unity-ui",

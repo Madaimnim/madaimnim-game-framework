@@ -116,3 +116,9 @@ class RuleSkillsTests(unittest.TestCase):
   out=io.StringIO()
   with patch.object(r.sys,"argv",["RulesSkills.py","--project-root",str(self.p),"--central-root",str(center),"list"]),contextlib.redirect_stdout(out):self.assertEqual(r.main(),0)
   data=json.loads(out.getvalue());self.assertEqual(len(data["skills"]),14);self.assertNotIn("Multithreaded Rendering",out.getvalue())
+ def test_read_only_project(self):
+  p=self.p/"Tools/rules-skill-pilot.json";cfg=json.loads(p.read_text());cfg.update(readOnly=True,projectRulesSha256="0"*64)
+  p.write_text(json.dumps(cfg))
+  (self.p/"PROJECT_RULES.md").write_text("## Required\nChanged")
+  with self.assertRaises(ValueError):r.project_parts(self.p)
+  with self.assertRaises(ValueError):self.install()

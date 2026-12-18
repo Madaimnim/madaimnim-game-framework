@@ -60,3 +60,12 @@ class UserSkillsTests(unittest.TestCase):
    state={"project":str(project),"patches":[],"originalFiles":{},"afterFiles":{k:v for k,v in json.loads((project/"Tools/rules-skills-installed.json").read_text())["files"].items()},"aliases":[]};snap.write_text(json.dumps(state));config.write_text('{"enabled":true,"skillScope":"user"}')
    u.rules.install(project,self.text,self.version,self.assets)
   self.assertFalse(list((project/".agents/skills").rglob("SKILL.md")));self.assertTrue((project/"Tools/RulesSkills.py").exists());self.assertFalse(any(k.startswith(".agents/") for k in json.loads(snap.read_text())["afterFiles"]))
+ def test_scoped_sync(self):
+  self.install()
+  other=self.user/"skills/cp-art/SKILL.md";other.write_bytes(b"edited")
+  result=u.sync(self.user,self.text,self.version,self.assets,True,only="cp-files")
+  self.assertEqual(len(result["skills"]),1)
+  self.assertEqual(other.read_bytes(),b"edited")
+  self.assertEqual(u.load_state(self.user)["skillVersions"]["cp-files"],self.version)
+  (self.user/"skills/cp-files/SKILL.md").write_bytes(b"edited")
+  with self.assertRaises(ValueError):u.sync(self.user,self.text,self.version,self.assets,True,only="cp-files")
