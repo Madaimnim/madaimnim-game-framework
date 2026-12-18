@@ -6,4 +6,4 @@ metadata:
 ---
 
 # 瘋玩｜Unity 與 UI
-依當前專案 AGENTS 及作品專用規則，使用本案 Tools/RulesSkills.py 或 shared-rules.json 指定共用根的 RulesSkills.py，帶 --project-root <實際專案根>。執行 read unity-ui。僅明確啟用者按需讀取，其他專案或校驗失敗時讀完整規範。依第 0 節補讀跨域條款，同版已讀不重載。技能不增加操作或發布授權。
+依當前專案 AGENTS 及作品專用規則，使用本案 Tools/RulesSkills.py 或 shared-rules.json 指定共用根的 RulesSkills.py，帶 --project-root <實際專案根>。作品入口明示的純定位任務用 lookup settings --expect <作品代號> 讀完各頁；其餘執行 read unity-ui --page 1 起逐頁讀取。僅明確啟用者按需讀取，其他專案或校驗失敗時讀完整規範。依第 0 節補讀跨域條款，同版已讀不重載。技能不增加操作或發布授權。

@@ -144,3 +144,25 @@ class RuleSkillsTests(unittest.TestCase):
   core,_=r.project_parts(self.p)
   self.assertIn("[core] Required",core)
   self.assertNotIn("[core] Extra",core)
+ def test_lookup_pinned_scope(self):
+  body="## Required\nRequired detail\n## Other\nOther detail\n"
+  (self.p/"PROJECT_RULES.md").write_text(body)
+  config=self.p/"Tools/rules-skill-pilot.json"
+  cfg=dict(enabled=True,readOnly=True,projectId="Game",projectCoreHeadings=["Required"],projectRulesSha256=r.sha(body.encode()),lookup={"pause":["Required"],"settings":["Other"]})
+  config.write_text(json.dumps(cfg))
+  with patch.object(r,"check_target"):
+   def lookup(topic):return r.lookup_rules(self.p,self.text,self.m,topic,"Game")
+   self.assertIn("Required detail",lookup("pause"))
+   self.assertNotIn("Other detail",lookup("pause"))
+   self.assertNotIn("Required detail",lookup("settings"))
+   self.assertIn("Other detail",lookup("settings"))
+   (self.p/"PROJECT_RULES.md").write_text(body+"update")
+   with self.assertRaises(ValueError):lookup("pause")
+ def test_lookup_full_fallback_and_utf8(self):
+  import subprocess,sys,os
+  (self.p/"Tools/rules-skill-pilot.json").unlink()
+  (self.p/"PROJECT_RULES.md").write_text("## Full\nEnd")
+  with patch.object(r,"check_target"):
+   self.assertIn("## Full\nEnd",r.lookup_rules(self.p,self.text,self.m,"pause","Game"))
+  data=subprocess.check_output([sys.executable,"-B",str(ROOT/"RulesSkills.py"),"--central-root",str(ROOT),"core","--page","1"],env=dict(os.environ,PYTHONIOENCODING="ascii"))
+  self.assertIn("規範",data.decode("utf8"))

@@ -29,6 +29,7 @@
 
 已啟用並校驗後，無平台 Windows 打包可用 python RulesSkills.py --central-root . read build-release --target exe --channel none。跨域補讀依正文第 0 節。
 
+- 作品明示啟用時，僅查入口用 RulesSkills.py --project-root <Unity根> lookup pause|settings --expect <作品>，預設顯示第一頁。用 --page N 讀完。未配置專題時包含完整作品規則。
 - 查占用用 RulesSkills.py --project-root <Unity根> inventory --expect <任務代號> [--area temporary|library|localization] [--group 子目錄] [--top 10]。限已登記 H5 來源的作品。top 另列連結與巢狀工程，非全部受保護時另列受保護項。core、read、project-core、project-read 可加 --page 1 起逐頁讀完。長文未分頁時提示總頁數，分頁輸出首尾含相同頁碼及內容識別碼。已受管的單一技能可用 UserRuleSkills.py sync --only cp-files 預覽再加 --apply，維持其他技能與整批版本基線。
 - 已啟用專案依本案入口定位同版 `RulesSkills.py`；校驗正文及技能 manifest 後讀 `core`，再以 `read <module>`／`--heading` 取適用條款。`project-core`／`project-read` 僅用於已配置的專案必要限制與章節。不能假定每案都有 Tools/RulesSkills.py；缺件／混版沿正文要求退回全文。
 - 使用者層 cp-* 技能的發現與專案按需啟用是兩件事。已獲安裝授權時，從同版 Release 校驗 `UserRuleSkills.py`、`RulesSkills.py`、`RulesSkills.zip` 及正文，執行 `python UserRuleSkills.py sync` 預覽，加 `--apply` 套用；`rollback` 同樣先預覽。保護未知／被修改檔，不改內建技能或自動啟用其他專案。

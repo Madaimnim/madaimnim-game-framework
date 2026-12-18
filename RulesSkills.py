@@ -309,12 +309,34 @@ def temporary_inventory(project,group=None,area="temporary"):
   rows.append(dict(name=entry.name,files=count,bytes=size,daysSinceNewestFile=days,skippedLinksOrSpecial=skipped,status=state,unityProjects=sorted(projects)))
  return sorted(rows,key=lambda x:(-x["bytes"],x["name"]))
 
+def lookup_rules(project,text,m,topic,expected):
+ check_target(project,expected)
+ module,headings={
+  "pause":("fmv-playback",["Unity正式來源與工具"]),
+  "settings":("unity-ui",["Unity正式來源與工具","UI排版與控制權"])
+ }[topic]
+ common=[read_module(text,m,module,h) for h in headings]
+ path=project/"Tools/rules-skill-pilot.json"
+ if path.exists():
+  cfg=json.loads(path.read_text(encoding="utf-8"))
+  if cfg.get("projectId")!=expected or not cfg.get("projectRulesSha256") or cfg.get("readOnly") is not True:
+   raise ValueError("Unverified project lookup profile")
+  _,parts=project_parts(project)
+  selected=cfg["lookup"][topic]
+  if not isinstance(selected,list) or not selected or len(set(selected))!=len(selected):
+   raise ValueError("Invalid project lookup headings")
+  project_text="\n".join(parts[h] for h in selected)
+ else:
+  project_text=norm(project_rules_path(project).read_bytes())
+ return "\n".join(["RulesVersion: "+m["rulesVersion"],expected+" / "+topic+" / source lookup only",*common,project_text])
+
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project-root",type=Path,default=Path(__file__).resolve().parent.parent);p.add_argument("--central-root",type=Path)
  sub=p.add_subparsers(dest="command",required=True)
  for name in ["core","list","project-core","sync"]:
   r=sub.add_parser(name)
   if name in ("core","project-core"):r.add_argument("--page",type=int)
+ r=sub.add_parser("lookup");r.add_argument("topic",choices=["pause","settings"]);r.add_argument("--expect",required=True);r.add_argument("--page",type=int,default=1)
  r=sub.add_parser("inventory");r.add_argument("--group");r.add_argument("--expect",required=True)
  r.add_argument("--area",choices=["temporary","library","localization"],default="temporary")
  r.add_argument("--top",type=int)
@@ -344,6 +366,10 @@ def main():
    m=install(a.project_root,text,version,fetch(version));print("Verified rule skills installed: "+m["rulesVersion"]);return 0
   if m is None:raise ValueError("Rule skills not installed")
   validate(text,version,m)
+  if a.command=="lookup":
+   if sha(Path(__file__).read_bytes())!=m["readerSha256"]:raise ValueError("Reader checksum mismatch")
+   emit_rules(lookup_rules(a.project_root,text,m,a.topic,a.expect),a.page)
+   return 0
   if a.command=="inventory":
    check_target(a.project_root,a.expect)
    if a.top is not None and a.top<1:raise ValueError("Invalid --top")
@@ -372,6 +398,9 @@ def main():
    else:raise ValueError("Unknown project heading; use project-core")
   return 0
  except Exception as error:
-  prefix="Inventory stopped; verify target and sources before continuing: " if a.command=="inventory" else "Skill trial unavailable; preserve files and read full canonical/project rules: "
+  prefix="Stopped: verify target first, then use full rules if lookup is unavailable: " if a.command in ("inventory","lookup") else "Skill trial unavailable; preserve files and read full canonical/project rules: "
   print(prefix+str(error),file=sys.stderr);return 1
-if __name__=="__main__":sys.exit(main())
+if __name__=="__main__":
+ for stream in (sys.stdout,sys.stderr):
+  if hasattr(stream,"reconfigure"):stream.reconfigure(encoding="utf-8")
+ sys.exit(main())
