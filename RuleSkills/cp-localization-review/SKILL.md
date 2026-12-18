@@ -11,6 +11,12 @@ metadata:
 
 沿用專案 AGENTS、PROJECT_RULES、正式原文、詞彙表與現有語系來源。需要修改翻譯來源或 Unity Localization 時搭配 cp-localization。先辨識語系、頁面或章節、文字用途，以及本次要校稿、套用修正或覆核的範圍。
 
+## 接續與精簡閱讀
+
+先確認作品、正式表、語系和唯一私人進度檔。每批以 100–200 格為目標，保留同組選項與完整情境。每格按 Key、語系、原文、現譯、上下文、術語及規則版本核對指紋。每次只登記同一批同一輪實讀過的項目。通過也須專屬短理由，禁止預填、批量套話或把已修改當成已審。先登記修訂建議，獲准改字後重讀新指紋。進度與已修改範圍不同時分列缺口，不自動追認。
+
+支援 SharedLocale.py 的作品先查 --help。有 focus 時用 focus --lang en --summary 看進度，再用 focus --lang en --batch N --page PAGE --round 1 讀當輪，按作品替換參數，跨批分查。context only 只供參考。相同參數加 --ticket 當次值 --accept 私人決策檔.jsonl，逐行寫 key、decision、reason，依需加 add、checks、resolution。確認 verified、例外與下一筆。無 focus 時用本作等效工具，保留相同證據要求。傳統 review 模式另需 lang、mark、round。語系與全案分別用 review --lang en --gate 和 review --gate 驗收。未接入、證據不足或工具阻擋須列出缺口，不直接改紀錄。
+
 ## 選擇本次輪次
 
 - 「一般校稿」做第一輪。「第一輪／二次校稿／複驗」分別做指定輪次，到該輪交付就停。

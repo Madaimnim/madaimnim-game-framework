@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "rulesVersion": "2026-12-17.1",
-  "commonSha256": "5418c685726f133ee0c2f73855560e049ff20010a18eab8eb3a06f23a0af25a3",
+  "rulesVersion": "2026-12-18.1",
+  "commonSha256": "cdf890b932d8a33843302b82f12ab114dc7a47abd6efd6e9baab36c77cfcf693",
   "readerSha256": "675e388c635000d82b976d834c042a51e65c076caeba92303da18b7957f8426f",
   "skills": [
     {
@@ -204,7 +204,7 @@
         }
       ],
       "displayName": "瘋玩｜多語校稿",
-      "sha256": "c7566f66713869c54fff9ea9dfcc36eae64b61b03c30e62a132b9427b3ef1f33",
+      "sha256": "45be9873c265761f0a3d20e29c40c52eb885cdcbbf6a92139d77a04caa94c1bb",
       "uiSha256": "47ed192b70e76ff6bd3a3a853411a2ee2e5f1a0d5f6e20318579ae3cf093a676"
     }
   ]
