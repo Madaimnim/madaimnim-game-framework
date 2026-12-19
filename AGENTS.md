@@ -44,14 +44,10 @@
 - 修改 ArtStyles 任一檔時更新 manifest 的雜湊與 libraryVersion，並提升 RulesVersion。公開內容不得有私人路徑、專案角色設定或未獲再散布授權的原始商業遊戲截圖。新增可發布圖片時一併定義來源、權利與校驗下載流程，不能只上傳描述就聲稱圖片已同步。
 - Release 額外包含 ArtStyles_manifest.json 與 manifest 所列的 STYLE-nnn.md；SHA256SUMS 涵蓋所有下載檔。一般UpdateRules.py不下載風格資源；只有明確的--style請求才將所需風格放至唯一共用快取，保護本機改動。專案入口不保存個人風格索引／描述；具體取用入口只維護在COMMON_RULES。
 
-## 已授權的跨專案角色定位
-
-COMMON_RULES.md 可保存使用者明確授權公開的最少角色來源索引（別名、專案相對入口／資產路徑、查找用途與限制）。此例外僅針對定位中繼資料，不包含角色設定、原圖、遊戲成果、私人絕對路徑或自動上傳角色專案。維護定位仍完成升版、測試、發布、回讀及已登記工作區同步；換機需另外配置角色專案存取。使用者層級入口只引用本正式來源，保留本機私有映射。
-
 ## 共用資料庫分工
 
-- COMMON_RULES第9節是四類資料庫唯一導覽與獲取規則；ArtStyles保存美術條目，MusicAudio保存音樂音效條目。新增或修改MusicAudio時同步其manifest雜湊／libraryVersion、ArtStyles的libraryVersion與RulesVersion，Release包含MusicAudio_manifest.json及索引列出的MUSIC-nnn／SFX-nnn.md並納入SHA256SUMS。
-- UnityEffects與The Far Veil角色基準維持獨立原來源；導覽整理不授權上傳其未提交內容或私人素材。各庫原始資產／權限／驗收與規範文字發布分開確認。
+- COMMON_RULES第9節是共用資料庫唯一導覽與獲取規則；ArtStyles保存美術條目，MusicAudio保存音樂音效條目。新增或修改MusicAudio時同步其manifest雜湊／libraryVersion、ArtStyles的libraryVersion與RulesVersion，Release包含MusicAudio_manifest.json及索引列出的MUSIC-nnn／SFX-nnn.md並納入SHA256SUMS。
+- UnityEffects維持獨立來源，角色基準只由所屬作品維護；導覽整理不授權上傳其未提交內容或私人素材。各庫原始資產／權限／驗收與規範文字發布分開確認。
 
 ## 按需規範 Skill 維護
 
