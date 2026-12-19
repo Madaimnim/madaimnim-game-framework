@@ -45,6 +45,17 @@
 
 技能盤點用同版 RulesSkills.py list。skills 列發行來源，localExtensions 只列本機額外的 cp-* 名稱，不讀內容、不代管私人檔案。既有專案改為代號前綴規則檔時，先核對所有複製、驗證及復原工具；同時存在新舊規則檔時 project-core 拒絕選用。
 
+## 私人來源與還原
+
+本機以 `python -B BuildRuleSkills.py --package` 驗證全部附件，無網路寫入。完整版本演練從中央工具目錄執行 `python -B UpdateRules.py --runtime-root <獨立空目錄> --runtime update`。只在明確接入後使用，絕不可指定現用 Git、作品或安裝目錄。
+每次工作固定使用輸出的版本目錄。改用 `offline` 唯讀核對當前版本，`rollback` 回到已驗證的上一版並暫停升級，經確認才用 `resume` 解除暫停。兩版已占用時先檢查使用者及還原點，不自動移除舊版。這些操作不會改動 Codex 或 Claude 的 Skill 安裝。
+
+隔離驗收用 `python -B UserRuleSkills.py trial --target codex --from-version <前一版> --vault <私人庫> --commit <已審閱完整提交>`，Claude 用 `--target claude`。從 GitHub 登入下載兩版到記憶體，只在自動回收的空目錄做預覽、更新、重跑和逐檔還原。此試驗不代表正式客戶端已載入。
+
+- 已登入 GitHub CLI 時，執行 `python UpdateRules.py --authenticated --verify-only` 唯讀比較最新 Release 與中央正文。去掉 `--verify-only` 才同步。校驗失敗保留本機內容，查位置不算校驗。
+- 從已發行的同版工具目錄，執行 `python UserRuleSkills.py --codex-home <目錄> sync --authenticated --vault <私人庫> --commit <已審閱完整提交>` 預覽。Claude 改用 `--claude-home`。底版、來源或本機修改不符即停。還原用同一目標的 `rollback`，只回前一次變更。預覽確認後加 `--apply`。未發行工具不應寫入正式安裝。
+- `python RulesSkills.py --project-root <作品根> doctor --vault <私人庫>` 查本機容量、路由與安裝差異。超量列複審，缺必要章節須修復。字數與分頁完整性不能證明 AI 已遵守條款。
+
 ## 新電腦安裝與日常更新
 
 Python 3.10 以上、Git。先確認 CODEX_HOME（預設家目錄下 .codex）。新機將本庫正式 main 複製到該目錄的 shared-rules，或讓 shared-rules.json 的 root 指向既有正式 checkout 絕對路徑。不要覆蓋已有設定。從該 checkout 執行以下命令，更新前確認工作樹乾淨、最新正式 Release 已對應此提交。

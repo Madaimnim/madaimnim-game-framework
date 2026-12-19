@@ -1,82 +1,76 @@
-name: Publish shared rules
+name: Verify and manually publish shared rules
 on:
+  pull_request:
   push:
     branches: [main]
-    paths:
-      - COMMON_RULES.md
-      - UpdateRules.py
-      - UserRuleSkills.py
-      - RulesSkills.py
-      - BuildRuleSkills.py
-      - RuleSkills/**
-      - AGENTS.md
-      - ArtStyles/**
-      - MusicAudio/**
-      - tests/**
-      - .github/workflows/publish-rules.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact approved RulesVersion
+        required: true
+        type: string
+      commit:
+        description: Full approved main commit
+        required: true
+        type: string
 permissions:
-  contents: write
-concurrency:
-  group: shared-rules-release
-  cancel-in-progress: false
+  contents: read
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Verify synchronization behavior
-        run: python -m unittest discover -s tests -v
-      - name: Publish immutable versioned assets
+      - run: python -B BuildRuleSkills.py --check
+      - run: python -B -m unittest discover -s tests -v
+      - run: python -B BuildRuleSkills.py --package
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    environment: rules-release
+    concurrency: shared-rules-release
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Publish approved commit only
         env:
           GH_TOKEN: ${{ github.token }}
+          APPROVED_VERSION: ${{ inputs.version }}
         run: |
           python - <<'PY'
-          import hashlib,json,os,re,urllib.request
+          import BuildRuleSkills, RulesSkills
+          import hashlib,json,os,urllib.request
           from pathlib import Path
-          version=re.search(r'^RulesVersion: (.+)$',Path('COMMON_RULES.md').read_text(encoding='utf-8'),re.M)[1].strip()
-          if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+',version):raise SystemExit('Invalid RulesVersion')
+          version=RulesSkills.body(Path('.'))[1]
+          if version!=os.environ['APPROVED_VERSION']:raise SystemExit('Version mismatch')
+          assets=BuildRuleSkills.package()
           repo=os.environ['GITHUB_REPOSITORY'];token=os.environ['GH_TOKEN'];sha=os.environ['GITHUB_SHA']
           api='https://api.github.com/repos/'+repo
           def request(url,data=None,method=None,ctype='application/json'):
               body=data if isinstance(data,bytes) else json.dumps(data).encode() if data is not None else None
               req=urllib.request.Request(url,data=body,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':ctype,'X-GitHub-Api-Version':'2022-11-28'})
               with urllib.request.urlopen(req,timeout=60) as response:return json.load(response)
-          manifest=json.loads(Path('ArtStyles/manifest.json').read_text(encoding='utf-8'))
-          if manifest['libraryVersion']!=version:raise SystemExit('Style/rules version mismatch')
-          import BuildRuleSkills
-          BuildRuleSkills.generate(check=True)
-          assets=['COMMON_RULES.md','UpdateRules.py','AGENTS.md','RulesSkills.py','UserRuleSkills.py','RulesSkills.zip','ArtStyles_manifest.json']
-          Path('ArtStyles_manifest.json').write_bytes(Path('ArtStyles/manifest.json').read_bytes())
-          for entry in manifest['styles']:
-              name=entry['file']
-              if not re.fullmatch(r'STYLE-[0-9]{3}\.md',name):raise SystemExit('Unsafe style path')
-              data=Path('ArtStyles',name).read_bytes()
-              if hashlib.sha256(data).hexdigest()!=entry['sha256']:raise SystemExit('Style hash mismatch')
-              Path(name).write_bytes(data);assets.append(name)
-              for attachment in entry.get('attachments', []):
-                  asset_name=attachment['file']
-                  if not re.fullmatch(re.escape(Path(name).stem)+r'-[a-z0-9-]+\.(gif|png)',asset_name) or asset_name in assets:raise SystemExit('Unsafe or duplicate style attachment')
-                  blob=Path('ArtStyles',asset_name).read_bytes()
-                  if hashlib.sha256(blob).hexdigest()!=attachment['sha256']:raise SystemExit('Style attachment hash mismatch')
-                  Path(asset_name).write_bytes(blob);assets.append(asset_name)
-          music=json.loads(Path('MusicAudio/manifest.json').read_text(encoding='utf-8'))
-          if music['libraryVersion']!=version:raise SystemExit('Music/rules version mismatch')
-          Path('MusicAudio_manifest.json').write_bytes(Path('MusicAudio/manifest.json').read_bytes());assets.append('MusicAudio_manifest.json')
-          for entry in music['entries']:
-              name=entry['file']
-              if not re.fullmatch(r'(MUSIC|SFX)-[0-9]{3}\.md',name):raise SystemExit('Unsafe music/audio path')
-              data=Path('MusicAudio',name).read_bytes()
-              if hashlib.sha256(data).hexdigest()!=entry['sha256']:raise SystemExit('Music/audio hash mismatch')
-              Path(name).write_bytes(data);assets.append(name)
-          Path('SHA256SUMS.txt').write_text(''.join(hashlib.sha256(Path(p).read_bytes()).hexdigest()+'  '+p+'\n' for p in assets),encoding='utf-8')
-          release=request(api+'/releases',{'tag_name':'rules-'+version,'target_commitish':sha,'name':'Shared rules '+version,'body':'Shared rules and guarded updater. Source commit: '+sha,'draft':True,'prerelease':False},'POST')
+          def require_head():
+              if request(api+'/commits/main')['sha']!=sha:raise SystemExit('main advanced')
+          require_head()
+          if request(api+'/git/matching-refs/tags/rules-'+version):raise SystemExit('Tag exists or ambiguous')
+          release=request(api+'/releases',{'tag_name':'rules-'+version,'target_commitish':sha,'name':'Shared rules '+version,'body':'Source commit: '+sha,'draft':True,'prerelease':False},'POST')
           upload=release['upload_url'].split('{')[0]
-          for name in assets+['SHA256SUMS.txt']:
-              result=request(upload+'?name='+name,Path(name).read_bytes(),'POST','application/octet-stream')
-              if result['size']!=Path(name).stat().st_size:raise SystemExit('Uploaded size mismatch: '+name)
+          for name,data in assets.items():
+              result=request(upload+'?name='+name,data,'POST','application/octet-stream')
+              if result['size']!=len(data) or result.get('digest')!='sha256:'+hashlib.sha256(data).hexdigest():raise SystemExit('Upload mismatch: '+name)
+          require_head()
           result=request(api+'/releases/'+str(release['id']),{'draft':False,'make_latest':'true'},'PATCH')
           print('Published '+result['html_url']+' at '+sha)
           PY

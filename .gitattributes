@@ -3,3 +3,7 @@
 *.py text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+RuleSkills/manifest.json text eol=lf
+budgets.json text eol=lf
+ArtStyles/manifest.json text eol=lf
+MusicAudio/manifest.json text eol=lf

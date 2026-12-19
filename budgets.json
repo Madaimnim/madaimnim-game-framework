@@ -1,0 +1,26 @@
+{
+  "baseline": {
+    "version": "2026-12-19.2",
+    "core": 6052,
+    "funplayH5": 15057,
+    "buildRelease": 20585
+  },
+  "limits": {
+    "global": 2000,
+    "projectEntry": 1500,
+    "projectRules": 8000,
+    "core": 6000,
+    "scope": 8000,
+    "buildSubtotal": 25000,
+    "router": 1500,
+    "specialist": 3000,
+    "descriptions": 3000
+  },
+  "specialists": [
+    "cp-fmv-framework",
+    "cp-localization-review",
+    "cp-story-import",
+    "cp-localization-audit",
+    "cp-reports"
+  ]
+}

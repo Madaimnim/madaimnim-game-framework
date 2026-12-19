@@ -17,7 +17,7 @@
 1. fetch 遠端並比對主分支、工作樹及 Release。保留本機既有條文與遠端更新，不能直接用其中一份整包覆蓋另一份；新版本必須高於已知本機與已發布版，禁止同版換內容或降版。
 2. 修改原維護檔，不另建規範副本。COMMON_RULES.md 放各專案通用工作原則與成果描述方法；本檔放維護、衝突與發布流程；UpdateRules.py 放下載工具；README.md 只維護使用入口。
 3. 依改動執行工具測試、版本／來源格式檢查及公開內容檢查；只 stage 本次相關檔案。提交後再核對遠端是否前進，使用正常 fast-forward 推送；拒絕 non-fast-forward 時重新比對，不使用 force。
-4. 主分支更新會由 .github/workflows/publish-rules.yml 測試並發布 rules-<RulesVersion>。Release 必須對應本次提交，包含 COMMON_RULES.md、UpdateRules.py、AGENTS.md 與 SHA256SUMS.txt。已存在版本不覆寫，必須另升版。
+4. PR 與主分支更新只驗證。發布另核授權，以 publish-rules.yml 手動指定 main 完整提交、RulesVersion，通過測試與 rules-release 環境審核後發布。以 BuildRuleSkills.py --package 核對完整附件，不覆寫既有版本。
 5. 等待 workflow 結束並確認結果；失敗時保存診斷、做最小修正，再以新版本重試，不跳過測試宣稱發布完成。
 6. 從專案使用的 releases/latest/download 實際下載並比對版本、SHA-256、檔案內容及 Release 對應提交。只有主分支成功或 workflow 排隊，都不能稱為發布完成。
 

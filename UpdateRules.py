@@ -12,8 +12,9 @@ import sys
 import tempfile
 from urllib.parse import urlparse
 from urllib.request import urlopen
+from urllib.error import HTTPError
 
-UPDATER_VERSION = "2026-12-11.1"
+UPDATER_VERSION = "2026-12-19.4"
 LIMIT = 262144
 MARKER = "<!-- MADAIMNIM_GAME_FRAMEWORK_RULES -->"
 
@@ -94,7 +95,9 @@ def update(root, source_uri=None, source_path=None, accept_local_replacement=Fal
             if urlparse(response.geturl()).scheme != "https":
                 raise ValueError("Non-HTTPS redirect")
             payload = response.read(LIMIT + 1)
-    return apply_payload(root, payload, accept_local_replacement)
+    with writer_lock(root):
+        _guard_legacy(root,payload)
+        return apply_payload(root, payload, accept_local_replacement)
 
 
 def apply_payload(root, payload, accept_local_replacement=False):
@@ -180,34 +183,73 @@ def discover_projects(workspace):
     return found
 
 
-def load_release_bundle(style_ids=None):
-    """Resolve latest once; all downloads then use the same immutable release tag."""
-    with urlopen("https://api.github.com/repos/Madaimnim/madaimnim-game-framework/releases/latest", timeout=30) as response:
-        release = json.load(response)
+def release_reader(version=None, authenticated=False, limit=LIMIT):
+    """Pin one release. gh owns authentication; never send credentials to a supplied URL."""
+    if version is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", version):
+        raise ValueError("Invalid release version")
+    requested = "rules-" + version if version else None
+    endpoint = "latest" if not requested else "tags/" + requested
+    def api(path, asset=False):
+        args = ["gh", "api", "--hostname", "github.com", "repos/Madaimnim/madaimnim-game-framework/releases/" + path]
+        if asset:
+            args += ["-H", "Accept: application/octet-stream"]
+        proc = subprocess.run(args, capture_output=True, timeout=60,
+                              env=dict(os.environ, GH_PROMPT_DISABLED="1"))
+        if proc.returncode:
+            raise ValueError("GitHub Release unavailable; check gh login and repository read access")
+        return proc.stdout
+    if not authenticated:
+        try:
+            with urlopen("https://api.github.com/repos/Madaimnim/madaimnim-game-framework/releases/" + endpoint, timeout=30) as r:
+                release = json.load(r)
+        except HTTPError as error:
+            if error.code not in (401, 403, 404):
+                raise
+            authenticated = True
+    if authenticated:
+        release = json.loads(api(endpoint))
     tag = release["tag_name"]
-    if not re.fullmatch(r"rules-\d{4}-\d{2}-\d{2}\.\d+", tag):
-        raise ValueError("Unexpected release tag")
-    base = REPOSITORY + "/releases/download/" + tag + "/"
+    if (not re.fullmatch(r"rules-\d{4}-\d{2}-\d{2}\.\d+", tag)
+            or requested and tag != requested or release.get("draft") or release.get("prerelease")):
+        raise ValueError("Unexpected release tag or status")
     def read(name):
-        with urlopen(base + name, timeout=30) as response:
-            if urlparse(response.geturl()).scheme != "https":
-                raise ValueError("Non-HTTPS release redirect")
-            data = response.read(LIMIT + 1)
-            if len(data) > LIMIT:
-                raise ValueError("Oversized release asset")
-            return data
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name in (".", ".."):
+            raise ValueError("Invalid asset name")
+        if authenticated:
+            matches = [a for a in release["assets"] if a["name"] == name]
+            if len(matches) != 1:
+                raise ValueError("Expected exactly one release asset: " + name)
+            a = matches[0]
+            if type(a["id"]) is not int or a["id"] <= 0 or not 0 < a["size"] <= limit:
+                raise ValueError("Invalid asset id or size")
+            data = api("assets/" + str(a["id"]), True)
+            if len(data) != a["size"]:
+                raise ValueError("Incomplete release asset")
+        else:
+            with urlopen(REPOSITORY + "/releases/download/" + tag + "/" + name, timeout=30) as response:
+                if urlparse(response.geturl()).scheme != "https":
+                    raise ValueError("Non-HTTPS release redirect")
+                data = response.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("Oversized release asset")
+        return data
     checks = {}
     for line in read("SHA256SUMS.txt").decode("utf-8").splitlines():
         value, name = line.split()
-        if not re.fullmatch(r"[a-f0-9]{64}", value):
-            raise ValueError("Invalid release checksum")
+        if name in checks or not re.fullmatch(r"[a-f0-9]{64}", value):
+            raise ValueError("Invalid or duplicate release checksum")
         checks[name] = value
-    bundle = {}
-    for name in ("COMMON_RULES.md", "UpdateRules.py", "AGENTS.md"):
+    def verified(name):
         data = read(name)
         if hashlib.sha256(data).hexdigest() != checks.get(name):
             raise ValueError("Release checksum mismatch: " + name)
-        bundle[name] = data
+        return data
+    return tag, checks, verified
+
+
+def load_release_bundle(style_ids=None, authenticated=False):
+    tag, checks, read = release_reader(authenticated=authenticated)
+    bundle = {name:read(name) for name in ("COMMON_RULES.md", "UpdateRules.py", "AGENTS.md")}
     if style_ids:
         if "ArtStyles_manifest.json" not in checks:
             raise ValueError("Requested art styles unavailable in this release")
@@ -437,6 +479,22 @@ def central_location(explicit=None):
 
 def sync_central(root, bundle, style_ids=None):
     root = Path(root).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    with writer_lock(root):
+        _guard_legacy(root,bundle["COMMON_RULES.md"])
+        return _sync_locked(root,bundle,style_ids)
+
+
+def _guard_legacy(root, payload):
+    if (root / STATE).exists() or (root.parent / STATE).exists():
+        raise ValueError("Use runtime update, never overwrite a pinned generation")
+    manifest = root/"RuleSkills"/"manifest.json"
+    if manifest.exists() and json.loads(manifest.read_bytes())["commonSha256"] != digest(normalized(payload)[0]):
+        raise ValueError("Central reader is pinned; use a complete runtime update")
+
+
+def _sync_locked(root, bundle, style_ids=None):
+    root = Path(root).resolve()
     if root.exists() and is_link(root):
         raise ValueError("Linked shared-rules directory; preserved")
     # Art styles are fetched only by an explicit task request, never by normal rule updates.
@@ -534,6 +592,183 @@ def central_workspace(workspace, bundle, central, apply=False, sync_updater=True
             "apply": apply, "central": str(central), "projects": results}
 
 
+RUNTIME_FILES = ("COMMON_RULES.md", "AGENTS.md", "UpdateRules.py", "RulesSkills.py",
+                 "UserRuleSkills.py", "RulesSkills.zip", "budgets.json")
+STATE = "active.json"
+
+
+@contextlib.contextmanager
+def writer_lock(root):
+    """OS-owned lock: process death releases it; never delete a live lock."""
+    root = Path(root).resolve()
+    if os.name == "nt":
+        import ctypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
+        kernel.CreateMutexW.restype = ctypes.c_void_p
+        kernel.CloseHandle.argtypes = kernel.ReleaseMutex.argtypes = [ctypes.c_void_p]
+        name = "Local\\SharedRules-" + digest(os.path.normcase(str(root)))
+        ctypes.set_last_error(0)
+        handle = kernel.CreateMutexW(None, True, name)
+        error = ctypes.get_last_error()
+        if not handle:
+            raise ctypes.WinError(error)
+        if error == 183:
+            kernel.CloseHandle(handle)
+            raise RuntimeError("Another update is active; retry later")
+        try:
+            yield
+        finally:
+            kernel.ReleaseMutex(handle)
+            kernel.CloseHandle(handle)
+    else:
+        import fcntl
+        fd = os.open(root, os.O_RDONLY)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise RuntimeError("Another update is active; retry later") from None
+            yield
+        finally:
+            os.close(fd)
+
+
+def validate_runtime(assets):
+    """The local reader verifies data only. Do not import downloaded Python."""
+    import RulesSkills as reader
+    text, version, order = normalized(assets["COMMON_RULES.md"])
+    manifest, files, raw = reader.unpack(text, version, assets)
+    if order > (2026, 12, 19, 3):
+        if not json.loads(assets["budgets.json"])["limits"]:
+            raise ValueError("Missing budgets")
+        if ('UPDATER_VERSION = "' + version + '"') not in assets["UpdateRules.py"].decode():
+            raise ValueError("Updater version mismatch")
+    if not assets["AGENTS.md"] or not assets["UserRuleSkills.py"]:
+        raise ValueError("Incomplete runtime")
+    errors, _ = reader.required_routes(text, manifest)
+    if errors:
+        raise ValueError(errors)
+    expanded = {k:v for k,v in assets.items() if k in RUNTIME_FILES}
+    expanded["RuleSkills/manifest.json"] = raw
+    for rel, data in files.items():
+        expanded["RuleSkills/"+rel.removeprefix(".agents/skills/")] = data
+    return version, expanded
+
+
+def release_runtime(authenticated=True):
+    tag, checks, read = release_reader(authenticated=authenticated, limit=2097152)
+    keys = RUNTIME_FILES if tag not in ("rules-2026-12-19.2","rules-2026-12-19.3") else RUNTIME_FILES[:-1]
+    bundle = {name:read(name) for name in keys}
+    if "rules-"+normalized(bundle["COMMON_RULES.md"])[1] != tag:
+        raise ValueError("Runtime version mismatch")
+    return bundle
+
+
+def _commit_state(root, state):
+    path = root / STATE
+    with tempfile.NamedTemporaryFile(dir=root, delete=False, prefix=".pointer-") as handle:
+        tmp = Path(handle.name)
+        try:
+            handle.write(json.dumps(state, sort_keys=True).encode())
+            handle.flush()
+            os.fsync(handle.fileno())
+        except Exception:
+            handle.close()
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _verify_slot(root, record):
+    name = record["version"]
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", name):
+        raise ValueError("Invalid runtime version")
+    folder = root/name
+    if is_link(folder) or not folder.is_dir():
+        raise ValueError("Unsafe runtime folder")
+    observed = {}
+    for path in folder.rglob("*"):
+        if is_link(path):
+            raise ValueError("Linked runtime content")
+        if path.is_file():
+            observed[path.relative_to(folder).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if observed != record["files"]:
+        raise ValueError("Runtime content changed")
+    version, expanded = validate_runtime({n:(folder/n).read_bytes() for n in RUNTIME_FILES if n in observed})
+    if version != name or set(expanded) != set(observed) or any(
+            hashlib.sha256(b).hexdigest()!=observed[k] for k,b in expanded.items()):
+        raise ValueError("Mixed runtime versions")
+    return folder
+
+
+def runtime(root, action, fetch=release_runtime):
+    """Opt-in, separate runtime only. Legacy project checkouts are never migration targets."""
+    root = Path(root).absolute()
+    if (os.path.lexists(root) and is_link(root)) or root.resolve()!=root:
+        raise ValueError("Runtime path must not traverse links")
+    if action == "update":
+        root.mkdir(parents=True, exist_ok=True)
+    path = root/STATE
+    if (os.path.lexists(path) and is_link(path)) or (root/".git").exists() or (root/"COMMON_RULES.md").exists():
+        raise ValueError("Use a dedicated runtime directory")
+    if action == "offline":
+        return _verify_slot(root,json.loads(path.read_bytes())["active"])
+    with writer_lock(root):
+        state = json.loads(path.read_bytes()) if path.exists() else {}
+        if not state and any(root.iterdir()):
+            raise ValueError("Unrecognized runtime contents")
+        if action == "rollback":
+            prior = state.get("previous")
+            if not prior:
+                raise ValueError("No previous runtime")
+            result = _verify_slot(root,prior)
+            _commit_state(root,dict(active=prior, held=True, previous=None))
+            return result
+        if action == "resume":
+            result = _verify_slot(root,state["active"])
+            _commit_state(root,dict(state,held=False))
+            return result
+        if action != "update" or state.get("held"):
+            raise ValueError("Automatic updates paused after rollback")
+        active = state.get("active")
+        if active:
+            _verify_slot(root,active)
+        assets = fetch()
+        version, files = validate_runtime(assets)
+        record = dict(version=version, files={k:hashlib.sha256(b).hexdigest() for k,b in files.items()})
+        if active:
+            order = lambda s: tuple(map(int,re.split("[.-]",s)))
+            if order(version)<order(active["version"]):
+                raise ValueError("Downgrade rejected")
+            if version==active["version"]:
+                if active!=record:
+                    raise ValueError("Same version changed")
+                return root/version
+        if state.get("previous"):
+            raise ValueError("Two slots occupied; review previous version before replacing it")
+        known = {STATE,version}
+        if active:
+            known.add(active["version"])
+        if any(p.name not in known for p in root.iterdir()):
+            raise ValueError("Interrupted staging or other files: inspect before retrying")
+        dest = root/version
+        if not dest.exists():
+            with tempfile.TemporaryDirectory(dir=root,prefix=".staging-") as td:
+                temp = Path(td)
+                for rel,b in files.items():
+                    out = temp/rel
+                    out.parent.mkdir(parents=True,exist_ok=True)
+                    out.write_bytes(b)
+                os.rename(temp,dest)
+        result = _verify_slot(root,record)
+        _commit_state(root,dict(active=record,previous=active,held=False))
+        return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--style", action="append", metavar="STYLE-nnn", help="Fetch only the explicitly needed personal style to the shared cache; repeat for multiple styles")
@@ -550,8 +785,32 @@ def main():
     group.add_argument("--source-path", type=Path)
     parser.add_argument("--accept-local-replacement", action="store_true")
     parser.add_argument("--reviewed-baselines", type=Path)
+    parser.add_argument("--authenticated", action="store_true", help="Use gh for private releases")
+    parser.add_argument("--verify-only", action="store_true", help="Compare central rules to latest without writing")
+    parser.add_argument("--runtime-root",type=Path,help="Dedicated opt-in runtime; never a project checkout")
+    parser.add_argument("--runtime",choices=["update","offline","rollback","resume"])
     args = parser.parse_args()
     try:
+        if args.runtime or args.runtime_root:
+            if not args.runtime or not args.runtime_root or any((args.apply,args.central_root,args.sync_updater,args.verify_only,
+                args.workspace_root,args.source_uri,args.source_path,args.accept_local_replacement,args.show_location,
+                args.reviewed_baselines,args.style)):
+                raise ValueError("Use only --runtime-root and --runtime")
+            print(runtime(args.runtime_root,args.runtime))
+            return 0
+        if args.authenticated and (args.source_uri or args.source_path or args.show_location):
+            raise ValueError("Authentication is for the canonical release only")
+        if args.verify_only:
+            if any((args.apply, args.sync_updater, args.workspace_root, args.source_uri, args.source_path,
+                    args.accept_local_replacement, args.show_location, args.reviewed_baselines, args.style)):
+                raise ValueError("Verification must run without update options")
+            central = central_location(args.central_root)
+            remote, version, _ = normalized(load_release_bundle(authenticated=args.authenticated)["COMMON_RULES.md"])
+            local, _, _ = normalized((central / "COMMON_RULES.md").read_bytes())
+            if local != remote:
+                raise ValueError("Local rules differ from Release " + version)
+            print("Verified read-only rules-" + version + " SHA256=" + digest(remote))
+            return 0
         if args.style and (args.workspace_root or args.source_uri or args.source_path or args.show_location):
             raise ValueError("--style is an explicit on-demand fetch, not a workspace migration or diagnostic")
         if args.style and any(not re.fullmatch(r"STYLE-[0-9]{3}", item) for item in args.style):
@@ -567,7 +826,7 @@ def main():
         else:
             if args.accept_local_replacement:
                 raise ValueError("No forced pointer migration; compare conflicting sources first")
-            bundle = load_release_bundle(style_ids=args.style) if args.style else load_release_bundle()
+            bundle = load_release_bundle(**({"style_ids": args.style} if args.style else {}), **({"authenticated": True} if args.authenticated else {}))
             if args.style:
                 sync_central(central, bundle, style_ids=args.style)
             else:

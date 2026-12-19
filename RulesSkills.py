@@ -1,7 +1,6 @@
 """Versioned on-demand shared rules; no game mutations."""
 import argparse,base64,hashlib,io,json,os,re,subprocess,sys,tempfile,zipfile
 from pathlib import Path,PurePosixPath
-from urllib.request import urlopen
 REPOSITORY="https://github.com/Madaimnim/madaimnim-game-framework"
 LIMIT=2097152
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -120,24 +119,11 @@ def rollback(project,apply=False):
   else:os.rmdir(alias["path"])
  state["rolledBack"]=True;state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
  print("Pilot rolled back. Start a new conversation. No game/build/cloud changes.")
-def fetch(version):
- if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+",version):raise ValueError("Unsafe release version")
- base=REPOSITORY+"/releases/download/rules-"+version+"/"
- def get(name):
-  with urlopen(base+name,timeout=30) as r:
-   if not r.geturl().startswith("https://"):raise ValueError("Insecure redirect")
-   b=r.read(LIMIT+1)
-   if len(b)>LIMIT:raise ValueError("Oversized release asset")
-   return b
- sums={}
- for line in get("SHA256SUMS.txt").decode().splitlines():
-  value,name=line.split()
-  if not re.fullmatch("[a-f0-9]{64}",value):raise ValueError("Invalid checksum")
-  sums[name]=value
- assets={name:get(name) for name in ["RulesSkills.py","RulesSkills.zip"]}
- for name,b in assets.items():
-  if sha(b)!=sums.get(name):raise ValueError("Release checksum mismatch")
- return assets
+def fetch(version,authenticated=False):
+ import UpdateRules
+ _,_,read=UpdateRules.release_reader(version,authenticated,LIMIT)
+ return {name:read(name) for name in ("RulesSkills.py","RulesSkills.zip")}
+
 def unpack(text,version,assets):
  contents={}
  with zipfile.ZipFile(io.BytesIO(assets["RulesSkills.zip"])) as z:
@@ -330,12 +316,208 @@ def lookup_rules(project,text,m,topic,expected):
   project_text=norm(project_rules_path(project).read_bytes())
  return "\n".join(["RulesVersion: "+m["rulesVersion"],expected+" / "+topic+" / source lookup only",*common,project_text])
 
+def doctor_tree(root):
+ """Read only the selected skill; do not traverse directory links or junctions."""
+ def guard(p):
+  if p.is_symlink() or getattr(p.lstat(),"st_file_attributes",0)&1024:
+   raise ValueError("Linked skill: "+p.name)
+ def walk(p):
+  guard(p)
+  if p.is_dir():
+   for child in p.iterdir():yield from walk(child)
+  elif p.is_file() and p.stat().st_size<=LIMIT:
+   yield p.relative_to(root).as_posix(),p.read_bytes()
+  else:raise ValueError("Unexpected skill file: "+p.name)
+ guard(root.parent)
+ return dict(walk(root))
+
+def doctor_vault(root):
+ """Expected files come from a single local commit, never the installation ledger."""
+ def git(*args,data=None):
+  return subprocess.run(["git","-C",str(root),*args],input=data,capture_output=True,
+                        check=True,timeout=30,env=dict(os.environ,GIT_NO_LAZY_FETCH="1")).stdout
+ rev=git("rev-parse","HEAD").decode().strip()
+ lock=json.loads(git("show",rev+":skill-sources.json"))
+ files={}
+ for row in git("ls-tree","-rz","-l",rev,"--","skills").split(b"\0"):
+  if not row:continue
+  meta,path=row.split(b"\t",1)
+  if not path.startswith(b"skills/cp-"):continue
+  mode,kind,key,size=meta.split()
+  if mode not in (b"100644",b"100755") or int(size)>LIMIT:raise ValueError("Unsupported Git skill file")
+  files[path.decode()]=key
+ raw=io.BytesIO(git("cat-file","--batch",data=b"".join(k+b"\n" for k in files.values())))
+ saved={}
+ for path,key in files.items():
+  oid,kind,size=raw.readline().split()
+  if oid!=key or kind!=b"blob":raise ValueError("Missing Git blob")
+  _,name,rel=path.split("/",2)
+  saved.setdefault(name,{})[rel]=raw.read(int(size))
+  if raw.read(1)!=b"\n":raise ValueError("Incomplete Git blob")
+ return rev,lock,saved
+
+def required_routes(text,manifest):
+ errors=[];ss=sections(text)
+ build=read_module(text,manifest,"build-release")
+ # Budgets are advisory. Missing mandatory routing or lost page content is not.
+ required={"files":["用途位置與清理界線"],"unity-ui":["Unity正式來源與工具"]}
+ for module,names in required.items():
+  out=read_module(text,manifest,module)
+  for name in names:
+   if subheading(text,name) not in out:errors.append("missing required section: "+name)
+ subheading(ss[1],"授權與並行工作")
+ sizes={}
+ for target in ("android","exe","h5"):
+  for channel in ("none","erolabs","funplay","mugua","youdianse"):
+   key=target+"/"+channel
+   scoped=build_scope(build,[target],[channel])
+   needs=["打包與進版確認（打包前先讀）"]
+   if target=="h5":needs.append("H5 啟動容量與縮包（要求打 H5 時執行）")
+   if target=="android":needs.append("Android 共用正式簽章")
+   for title in needs:
+    if subheading(ss[7],title) not in scoped:errors.append(key+" missing "+title)
+   sizes[key]=len(scoped)
+ return errors,sizes
+
+def doctor(center,project,budget,vault,homes):
+ text,version=body(center)
+ mf=center/"RuleSkills/manifest.json"
+ manifest=json.loads(mf.read_bytes())
+ validate(text,version,manifest)
+ limits=budget["limits"]
+ report=dict(version=version,baseline=budget["baseline"],measured={},review=[],errors=[],skills={},
+             scope="local only; no remote freshness or private update verified")
+ def measure(key,value,limit=None):
+  report["measured"][key]=value
+  ceiling=limits[limit or key]
+  if type(ceiling)!=int or ceiling<=0:raise ValueError("Invalid budget: "+key)
+  if value>ceiling:report["review"].append(f"{key} {value}>{ceiling}")
+ def length(p):return len(p.read_text(encoding="utf-8-sig"))
+ ss=sections(text)
+ core=len(ss[0])+len(ss[1])
+ measure("core",core)
+ for item in manifest["skills"]:
+  module=item["module"]
+  if module!="catalog":measure("module/"+module,len(read_module(text,manifest,module)),"scope")
+ problems,sizes=required_routes(text,manifest)
+ report["errors"].extend(problems)
+ for key,count in sizes.items():measure("scope/"+key,count,"scope")
+ if project:
+  project=project.resolve()
+  entry=(project/"AGENTS.md").read_text(encoding="utf-8-sig")
+  own=re.sub(r"(?ms)^<!-- (ECS_MAINTENANCE_ENTRY|SHARED_RULES_ON_DEMAND)_BEGIN -->.*?^<!-- \1_END -->\n?","",entry)
+  measure("projectEntry",len(own))
+  rules=length(project_rules_path(project))
+  measure("projectRules",rules)
+  outer=project.parent/"AGENTS.md"
+  global_entry=homes["codex"]/"AGENTS.md"
+  if global_entry.is_file():
+   measure("global",length(global_entry))
+   base=length(global_entry)+(length(outer) if outer.is_file() else 0)+len(entry)+rules+core
+   report["baseWithProjectRules"]=base
+   for key,size in sizes.items():measure("subtotal/"+key,base+size,"buildSubtotal")
+  else:report["review"].append("global entry missing; no build subtotal")
+ public={}
+ for item in manifest["skills"]:
+  name=item["name"]
+  data=doctor_tree(center/"RuleSkills"/name)
+  expected={rel:item[k] for rel,k in [("SKILL.md","sha256"),("agents/openai.yaml","uiSha256"),("scripts/audit.py","auditSha256")] if k in item}
+  if {k:sha(v) for k,v in data.items()}!=expected:report["errors"].append("manifest mismatch: "+name)
+  public[name]=data
+ if sha((center/"RulesSkills.py").read_bytes())!=manifest["readerSha256"]:
+  report["errors"].append("reader checksum mismatch")
+ saved=public
+ private=set()
+ overrides={}
+ stale=False
+ if vault:
+  rev,lock,saved=doctor_vault(vault)
+  report["vaultCommit"]=rev
+  report["pinnedVersion"]=lock["version"]
+  private=set(lock["private"])
+  overrides=lock["overrides"]
+  stale=lock["version"]!=version or lock["manifestSha256"]!=sha(mf.read_bytes())
+  if stale:report["review"].append("release base changed; review extensions")
+  if len(private)!=len(lock["private"]):report["errors"].append("duplicate private names")
+ def flat(data):return {k:v.replace(b"\r\n",b"\n") for k,v in data.items()}
+ targets={key:home/"skills" for key,home in homes.items()} if vault else {}
+ names=set(public)|set(saved)|private|set(overrides)
+ for folder in targets.values():
+  if folder.is_dir():names.update(p.name for p in folder.glob("cp-*") if p.is_dir())
+ # The rollback ledger indicates updater ownership, never current disk content.
+ ledgers={}
+ report["installer"]={}
+ for target in targets:
+  path=homes[target]/"crazyplay-skills-installed.json"
+  old=json.loads(path.read_bytes()) if path.is_file() else {}
+  ledgers[target]={} if old.get("rolledBack") else old.get("files",{})
+  report["installer"][target]={"ledgerVersion":old.get("version"),"ownershipConflicts":[]}
+  names.update(rel.split("/")[0] for rel in ledgers[target])
+ descriptions=0
+ for name in sorted(names):
+  if not re.fullmatch(r"cp-[a-z0-9-]{1,55}",name):raise ValueError("Invalid skill name")
+  expected=saved.get(name,{})
+  base=public.get(name,{})
+  source="release"
+  if name in private:
+   source="conflict" if base or name in overrides else "private"
+  elif name in overrides:
+   spec=overrides[name]
+   source="extension"
+   if not spec.get("purpose") or sha(expected.get("SKILL.md",b""))!=spec["sha256"]:source="unreviewed"
+   elif stale:source="rebase"
+   elif not base or flat(expected)!=flat(dict(base,**{"SKILL.md":expected["SKILL.md"]})):source="conflict"
+  elif not base:source="unregistered"
+  elif flat(expected)!=flat(base):source="drift"
+  if "SKILL.md" not in expected:source="missing-source" if base or name in private else "orphan"
+  if source not in ("private","release","extension","rebase"):report["errors"].append(name+" "+source)
+  row=report["skills"][name]={"source":source}
+  for target,folder in targets.items():
+   path=folder/name
+   actual=doctor_tree(path) if os.path.lexists(path) else None
+   state="missing" if actual is None else "match" if expected and actual==expected else "diff"
+   previous={k:v for k,v in ledgers[target].items() if k.startswith(name+"/")}
+   if (base or previous) and previous!={name+"/"+k:sha(v) for k,v in (actual or {}).items()}:
+    report["installer"][target]["ownershipConflicts"].append(name)
+   row[target]=state
+   if state=="diff":report["review"].append(target+" drift: "+name)
+  if not expected:continue
+  value=expected["SKILL.md"].decode("utf-8-sig").replace("\r\n","\n")
+  header=value.split("\n---",1)[0]
+  title=re.search(r"(?m)^name:\s*(\S+)",header)
+  desc=re.search(r"(?m)^description:[ \t]*(.+)$",header)
+  if not value.startswith("---\n") or "\n---" not in value or not title or title[1]!=name or not desc:
+   report["errors"].append("invalid skill metadata: "+name)
+  elif desc[1].strip() in (">","|",">-","|-"):report["review"].append("multiline description not counted: "+name)
+  else:descriptions+=len(desc[1])
+  measure("skill/"+name,len(value),"specialist" if name in budget["specialists"] else "router")
+ measure("descriptions",descriptions)
+ report["missing"]={k:sum(row[k]=="missing" for row in report["skills"].values()) for k in targets}
+ return report
+
+def run_doctor(a):
+ root=Path(__file__).resolve().parent
+ center=(a.central_root or root).resolve()
+ homes={"codex":a.codex_home,"claude":a.claude_home}
+ data=doctor(center,a.project_root,json.loads((root/"budgets.json").read_bytes()),a.vault,homes)
+ if a.json:print(json.dumps(data,ensure_ascii=False,indent=2))
+ else:
+  print("Local rules",data["version"],"skills",len(data["skills"]),"missing",data["missing"],
+        "review",len(data["review"]),"errors",len(data["errors"]))
+  print("Funplay H5 scope",data["measured"]["scope/h5/funplay"],"subtotal before skills/manuals",data["measured"].get("subtotal/h5/funplay","n/a"))
+  for target,status in data["installer"].items():
+   if status["ownershipConflicts"]:print(target,"installer ownership review:",", ".join(status["ownershipConflicts"]))
+  for line in data["errors"]+data["review"][:4]:print(line)
+  print(data["scope"],"(--json for details)")
+ return int(bool(data["errors"]))
+
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project-root",type=Path,default=Path(__file__).resolve().parent.parent);p.add_argument("--central-root",type=Path)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project-root",type=Path);p.add_argument("--central-root",type=Path)
  sub=p.add_subparsers(dest="command",required=True)
  for name in ["core","list","project-core","sync"]:
   r=sub.add_parser(name)
   if name in ("core","project-core"):r.add_argument("--page",type=int)
+ sub.choices["sync"].add_argument("--authenticated",action="store_true")
  r=sub.add_parser("lookup");r.add_argument("topic",choices=["pause","settings"]);r.add_argument("--expect",required=True);r.add_argument("--page",type=int,default=1)
  r=sub.add_parser("inventory");r.add_argument("--group");r.add_argument("--expect",required=True)
  r.add_argument("--area",choices=["temporary","library","localization"],default="temporary")
@@ -345,7 +527,17 @@ def main():
  r.add_argument("--channel",choices=["none","erolabs","mugua","youdianse","funplay","all"],action="append")
  r=sub.add_parser("project-read");r.add_argument("heading");r.add_argument("--page",type=int)
  r=sub.add_parser("rollback");r.add_argument("--apply",action="store_true")
- a=p.parse_args();a.project_root=a.project_root.resolve()
+ r=sub.add_parser("doctor",help="Read-only local budgets and skill audit; --vault enables installed cp-* comparison")
+ r.add_argument("--vault",type=Path)
+ r.add_argument("--codex-home",type=Path,default=Path(os.environ.get("CODEX_HOME",Path.home()/".codex")))
+ r.add_argument("--claude-home",type=Path,default=Path(os.environ.get("CLAUDE_CONFIG_DIR",Path.home()/".claude")))
+ r.add_argument("--json",action="store_true")
+ a=p.parse_args()
+ if a.command=="doctor":
+  try:return run_doctor(a)
+  except Exception as error:
+   print("Doctor incomplete: "+str(error),file=sys.stderr);return 1
+ a.project_root=(a.project_root or Path(__file__).resolve().parent.parent).resolve()
  try:
   if a.command=="rollback":rollback(a.project_root,a.apply);return 0
   if a.central_root:center=a.central_root
@@ -363,7 +555,7 @@ def main():
       if sha(safe(a.project_root,rel).read_bytes())!=value:raise ValueError("Modified installed file")
      print("Rule skills current: "+version);return 0
     except (ValueError,FileNotFoundError):pass
-   m=install(a.project_root,text,version,fetch(version));print("Verified rule skills installed: "+m["rulesVersion"]);return 0
+   m=install(a.project_root,text,version,fetch(version,a.authenticated));print("Verified rule skills installed: "+m["rulesVersion"]);return 0
   if m is None:raise ValueError("Rule skills not installed")
   validate(text,version,m)
   if a.command=="lookup":

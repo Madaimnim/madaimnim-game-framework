@@ -25,5 +25,43 @@ def generate(root=ROOT,check=False):
   for name,b in sorted(files.items()):
    info=zipfile.ZipInfo(name,(1980,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16;z.writestr(info,b)
  return m
+def package(root=ROOT):
+ """Build and validate the same release in memory for local tests and manual publication."""
+ import RulesSkills as reader
+ import UpdateRules as updater
+ m=generate(root,check=True)
+ version=m["rulesVersion"]
+ assets={k:(root/k).read_bytes() for k in updater.RUNTIME_FILES}
+ result=reader.doctor(root,None,json.loads(assets["budgets.json"]),None,{})
+ if result["errors"]:raise ValueError(result["errors"])
+ updater.validate_runtime(assets)
+ for folder,key,pattern in (("ArtStyles","styles",r"STYLE-[0-9]{3}\.md"),
+                            ("MusicAudio","entries",r"(?:MUSIC|SFX)-[0-9]{3}\.md")):
+  source=root/folder
+  raw=(source/"manifest.json").read_bytes()
+  assets[folder+"_manifest.json"]=raw
+  manifest=json.loads(raw)
+  if manifest["libraryVersion"]!=version:raise ValueError("Library version mismatch")
+  for entry in manifest[key]:
+   stem=Path(entry["file"]).stem
+   for part in [entry]+entry.get("attachments",[]):
+    name=part["file"]
+    rule=pattern if part is entry else re.escape(stem)+r"-[a-z0-9-]+\.(gif|png)"
+    if not re.fullmatch(rule,name) or name in assets:raise ValueError("Invalid or duplicate asset")
+    data=(source/name).read_bytes()
+    if reader.sha(data)!=part["sha256"]:raise ValueError("Resource checksum mismatch: "+name)
+    assets[name]=data
+ assets["SHA256SUMS.txt"]="".join(reader.sha(assets[n])+"  "+n+"\n" for n in sorted(assets)).encode()
+ return assets
+
 if __name__=="__main__":
- p=argparse.ArgumentParser();p.add_argument("--check",action="store_true");a=p.parse_args();m=generate(check=a.check);print("Rule skills: "+m["rulesVersion"]+"; "+str(len(m["skills"])))
+ p=argparse.ArgumentParser()
+ p.add_argument("--check",action="store_true")
+ p.add_argument("--package",action="store_true",help="Validate all release bytes locally, without publishing")
+ a=p.parse_args()
+ if a.package:
+  assets=package()
+  print("Validated release files:",len(assets),"checksums:",hashlib.sha256(assets["SHA256SUMS.txt"]).hexdigest())
+ else:
+  m=generate(check=a.check)
+  print("Rule skills: "+m["rulesVersion"]+"; "+str(len(m["skills"])))
